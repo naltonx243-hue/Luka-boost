@@ -94,18 +94,18 @@ def init_db():
     c.execute("SELECT COUNT(*) FROM services")
     if c.fetchone()[0] == 0:
         demo_services = [
-            (101, "TikTok", "TikTok - Likes [Profils HQ]", "TikTok Likes ~ Haute Qualité & Rapide", 0.85, 10, 500000, "5 minutes"),
-            (102, "TikTok", "TikTok - Vues [Ultra Rapide]", "TikTok Vues ~ Instantané (Monétisable)", 0.15, 100, 1000000, "2 minutes"),
-            (103, "TikTok", "TikTok - Abonnés [Garanti]", "TikTok Abonnés Réels ~ Recharge 30j", 2.90, 10, 100000, "25 minutes"),
-            (201, "Instagram", "Instagram - Abonnés [HQ]", "Instagram Abonnés ~ Profils Actifs", 1.80, 10, 200000, "15 minutes"),
-            (202, "Instagram", "Instagram - Likes [Instantané]", "Instagram Likes ~ Démarrage 0-1 min", 0.45, 10, 100000, "3 minutes"),
-            (301, "Facebook", "Facebook - Abonnés Page", "Facebook Page Likes + Followers", 2.40, 20, 100000, "30 minutes"),
-            (302, "Facebook", "Facebook - Vues Vidéo", "Facebook Vues Reels & Vidéos", 0.35, 100, 500000, "10 minutes"),
-            (401, "YouTube", "YouTube - Vues Haute Rétention", "YouTube Vues ~ Sécurisé AdSense", 2.20, 100, 500000, "1 heure"),
-            (402, "YouTube", "YouTube - Abonnés", "YouTube Abonnés ~ Sans Chute", 8.50, 10, 50000, "2 heures"),
+            (101, "TikTok", "TikTok - Likes [Profils HQ]", "TikTok Likes ~ Haute Qualite & Rapide", 0.85, 10, 500000, "5 minutes"),
+            (102, "TikTok", "TikTok - Vues [Ultra Rapide]", "TikTok Vues ~ Instantane (Monetisable)", 0.15, 100, 1000000, "2 minutes"),
+            (103, "TikTok", "TikTok - Abonnes [Garanti]", "TikTok Abonnes Reels ~ Recharge 30j", 2.90, 10, 100000, "25 minutes"),
+            (201, "Instagram", "Instagram - Abonnes [HQ]", "Instagram Abonnes ~ Profils Actifs", 1.80, 10, 200000, "15 minutes"),
+            (202, "Instagram", "Instagram - Likes [Instantane]", "Instagram Likes ~ Demarrage 0-1 min", 0.45, 10, 100000, "3 minutes"),
+            (301, "Facebook", "Facebook - Abonnes Page", "Facebook Page Likes + Followers", 2.40, 20, 100000, "30 minutes"),
+            (302, "Facebook", "Facebook - Vues Video", "Facebook Vues Reels & Videos", 0.35, 100, 500000, "10 minutes"),
+            (401, "YouTube", "YouTube - Vues Haute Retention", "YouTube Vues ~ Securise AdSense", 2.20, 100, 500000, "1 heure"),
+            (402, "YouTube", "YouTube - Abonnes", "YouTube Abonnes ~ Sans Chute", 8.50, 10, 50000, "2 heures"),
             (501, "Telegram", "Telegram - Membres Canal", "Telegram Membres Groupe/Canal", 1.60, 50, 200000, "10 minutes"),
-            (601, "X", "Twitter (X) - Abonnés", "X Followers ~ Haute Qualité", 3.10, 10, 50000, "20 minutes"),
-            (701, "WhatsApp", "WhatsApp - Membres Chaîne", "WhatsApp Channel Followers", 4.50, 10, 50000, "30 minutes"),
+            (601, "X", "Twitter (X) - Abonnes", "X Followers ~ Haute Qualite", 3.10, 10, 50000, "20 minutes"),
+            (701, "WhatsApp", "WhatsApp - Membres Chaine", "WhatsApp Channel Followers", 4.50, 10, 50000, "30 minutes"),
         ]
         c.executemany(
             "INSERT INTO services (api_service_id, platform, category, name, rate, min_qty, max_qty, avg_time) VALUES (?,?,?,?,?,?,?,?)",
@@ -209,24 +209,24 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
 
 <div class="container" style="text-align:center;padding-top:28px;">
   {% if msg %}<div class="alert {{ 'err' if err else '' }}">{{ msg }}</div>{% endif %}
-  <div class="badge-pill"><i class="fa-solid fa-shield-halved text-green"></i> PANEL SÉCURISÉ ET FIABLE</div>
+  <div class="badge-pill"><i class="fa-solid fa-shield-halved text-green"></i> PANEL SECURISE ET FIABLE</div>
   <h1 class="title-xl">Fournisseur SMM Panel <span class="text-green">Fiable & Ultra-Rapide</span></h1>
   <p style="color:var(--muted);font-size:14px;line-height:1.6;margin-bottom:20px;">
-    {{ s.site_name }} est la solution professionnelle idéale pour propulser votre présence sur les réseaux sociaux en RDC et en Afrique.
+    {{ s.site_name }} est la solution professionnelle ideale pour propulser votre presence sur les reseaux sociaux en RDC et en Afrique.
   </p>
   <div style="text-align:left;max-width:340px;margin:0 auto 22px;font-size:13px;display:flex;flex-direction:column;gap:10px;">
     <div><i class="fa-solid fa-circle-check text-green"></i> Services Premium et Actifs</div>
-    <div><i class="fa-solid fa-tag" style="color:#f59e0b;"></i> Des tarifs exceptionnels dès 0.001$/K</div>
-    <div><i class="fa-solid fa-bolt" style="color:#eab308;"></i> Démarrage Automatique et Instantané</div>
+    <div><i class="fa-solid fa-tag" style="color:#f59e0b;"></i> Des tarifs exceptionnels des 0.001$/K</div>
+    <div><i class="fa-solid fa-bolt" style="color:#eab308;"></i> Demarrage Automatique et Instantane</div>
   </div>
   <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:28px;">
-    <a href="/register" class="btn btn-green">Créer un Compte</a>
+    <a href="/register" class="btn btn-green">Creer un Compte</a>
     <a href="/services-public" class="btn btn-dark">Voir Nos Services</a>
   </div>
 
   <div class="card" id="login">
     <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Espace Client</h2>
-    <p style="color:var(--muted);font-size:13px;margin-bottom:18px;">Connectez-vous à votre tableau de bord</p>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:18px;">Connectez-vous a votre tableau de bord</p>
     <form method="POST" action="/login">
       <div class="input-group">
         <div class="input-box"><i class="fa-solid fa-user"></i><input type="text" name="username" placeholder="Nom d'utilisateur ou Email" required></div>
@@ -241,14 +241,14 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
 
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-chart-line text-green"></i> NOTRE CROISSANCE</div>
-    <h2 class="title-xl">Une Évolution <span class="text-green">Constante</span></h2>
+    <h2 class="title-xl">Une Evolution <span class="text-green">Constante</span></h2>
     <div class="stat-box"><div class="stat-num">25,400+</div><div style="font-size:12px;font-weight:700;color:var(--muted);">UTILISATEURS ACTIFS</div></div>
     <div class="stat-box"><div class="stat-num" style="color:#f59e0b;">4,850+</div><div style="font-size:12px;font-weight:700;color:var(--muted);">SERVICES ACTIFS</div></div>
-    <div class="stat-box"><div class="stat-num">1,524,300+</div><div style="font-size:12px;font-weight:700;color:var(--muted);">COMMANDES TRAITÉES</div></div>
+    <div class="stat-box"><div class="stat-num">1,524,300+</div><div style="font-size:12px;font-weight:700;color:var(--muted);">COMMANDES TRAITEES</div></div>
   </div>
 
   <div style="margin-top:32px;">
-    <div class="badge-pill"><i class="fa-solid fa-layer-group text-green"></i> RÉSEAUX SOCIAUX</div>
+    <div class="badge-pill"><i class="fa-solid fa-layer-group text-green"></i> RESEAUX SOCIAUX</div>
     <h2 class="title-xl">Solutions Pour <span class="text-green">Toutes Les Plateformes</span></h2>
     {% for p in platforms %}
     <div class="card">
@@ -261,7 +261,7 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
 
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-shoe-prints text-green"></i> PROCESSUS SIMPLE</div>
-    <h2 class="title-xl">Comment Ça <span class="text-green">Marche</span></h2>
+    <h2 class="title-xl">Comment Ca <span class="text-green">Marche</span></h2>
     {% for st in steps %}
     <div class="card">
       <div class="step-num {{ 'green' if st.num == '4' else '' }}">{{ st.num }}</div>
@@ -284,11 +284,11 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
   </div>
 
   <div style="margin-top:32px;">
-    <div class="badge-pill"><i class="fa-solid fa-location-dot text-green"></i> SERVICES GÉOLOCALISÉS</div>
-    <h2 class="title-xl">Développez Votre <span class="text-green">Portée Mondiale</span></h2>
+    <div class="badge-pill"><i class="fa-solid fa-location-dot text-green"></i> SERVICES GEOLOCALISES</div>
+    <h2 class="title-xl">Developpez Votre <span class="text-green">Portee Mondiale</span></h2>
     {% for c in countries %}
     <div class="card">
-      <div style="font-size:40px;margin-bottom:10px;">{{ c.flag }}</div>
+      <div style="font-size:32px;font-weight:800;margin-bottom:10px;color:#22c55e;">{{ c.flag }}</div>
       <h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">SMM Panel {{ c.name }}</h3>
       <p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ c.desc }}</p>
     </div>
@@ -297,7 +297,7 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
 
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-credit-card text-green"></i> PAIEMENT FLEXIBLE</div>
-    <h2 class="title-xl">Méthodes de Paiement <span class="text-green">Sécurisées</span></h2>
+    <h2 class="title-xl">Methodes de Paiement <span class="text-green">Securisees</span></h2>
     {% for pm in payments %}
     <div class="card">
       <div class="plat-icon" style="background:{{ pm.bg }};color:{{ pm.color }};"><i class="{{ pm.icon }}"></i></div>
@@ -310,8 +310,8 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
   <div class="card" style="margin-top:24px;">
     <div class="badge-pill"><i class="fa-solid fa-headset text-green"></i> SUPPORT CLIENT</div>
     <h2 class="title-xl">Besoin <span class="text-green">d'Assistance ?</span></h2>
-    <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Notre équipe est disponible 24h/24 et 7j/7 sur WhatsApp pour vos recharges Mobile Money RDC et commandes.</p>
-    <a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" class="btn btn-green" style="border-radius:14px;">Contacter le Support →</a>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Notre equipe est disponible 24h/24 et 7j/7 sur WhatsApp pour vos recharges Mobile Money RDC et commandes.</p>
+    <a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" class="btn btn-green" style="border-radius:14px;">Contacter le Support</a>
   </div>
 
   <div style="margin-top:28px;text-align:left;">
@@ -328,7 +328,7 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
 <footer class="footer-dark">
   <div class="container">
     <h3>{{ s.site_name }}<span class="text-green">.</span></h3>
-    <p style="font-size:13px;line-height:1.6;margin-bottom:18px;">Le Panel SMM le plus rapide, abordable et fiable en RDC et en Afrique. Boostez vos réseaux sociaux 24h/24.</p>
+    <p style="font-size:13px;line-height:1.6;margin-bottom:18px;">Le Panel SMM le plus rapide, abordable et fiable en RDC et en Afrique. Boostez vos reseaux sociaux 24h/24.</p>
     <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;margin-bottom:22px;">
       <div><i class="fa-solid fa-phone" style="color:#f59e0b;margin-right:8px;"></i> +{{ s.whatsapp_num }}</div>
       <div><i class="fa-solid fa-location-dot" style="color:#f59e0b;margin-right:8px;"></i> Congo Kinshasa (RDC)</div>
@@ -340,7 +340,7 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
       <a href="/register">S'inscrire</a>
       <a href="/admin">Administration</a>
     </div>
-    <p style="text-align:center;font-size:12px;color:#64748b;border-top:1px solid #1e293b;padding-top:18px;">Copyright 2026 © {{ s.site_name }}. Tous droits réservés.</p>
+    <p style="text-align:center;font-size:12px;color:#64748b;border-top:1px solid #1e293b;padding-top:18px;">Copyright 2026 © {{ s.site_name }}. Tous droits reserves.</p>
   </div>
 </footer>
 <a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" class="wa-float"><i class="fa-brands fa-whatsapp"></i></a>
@@ -390,7 +390,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     <a href="/dashboard?tab=funds" class="drawer-link {{ 'active' if tab=='funds' else '' }}"><i class="fa-solid fa-wallet"></i> Ajouter des fonds</a>
     <a href="/dashboard?tab=services" class="drawer-link {{ 'active' if tab=='services' else '' }}"><i class="fa-solid fa-list"></i> Tous les services</a>
     <a href="/dashboard?tab=support" class="drawer-link {{ 'active' if tab=='support' else '' }}"><i class="fa-solid fa-headset"></i> Support Client</a>
-    <a href="/logout" class="drawer-link" style="color:#f87171;margin-top:16px;"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</a>
+    <a href="/logout" class="drawer-link" style="color:#f87171;margin-top:16px;"><i class="fa-solid fa-right-from-bracket"></i> Deconnexion</a>
   </div>
 </div>
 
@@ -412,7 +412,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     </div>
     <div class="mini-card">
       <div style="width:36px;height:36px;border-radius:10px;background:#fce7f3;color:#db2777;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-bullhorn"></i></div>
-      <div><div style="font-size:11px;color:var(--muted);">Annonce</div><a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" style="display:inline-block;background:#22c55e;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:6px;margin-top:2px;">Rejoindre →</a></div>
+      <div><div style="font-size:11px;color:var(--muted);">Annonce</div><a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" style="display:inline-block;background:#22c55e;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:6px;margin-top:2px;">Rejoindre</a></div>
     </div>
   </div>
 
@@ -460,7 +460,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
         <div class="input-box"><i class="fa-solid fa-link"></i><input type="url" name="link" placeholder="https://..." required></div>
       </div>
       <div class="input-group">
-        <label>Quantité</label>
+        <label>Quantite</label>
         <div class="input-box"><i class="fa-solid fa-hashtag"></i><input type="number" name="quantity" id="qtyInput" oninput="calcPrice()" value="1000" min="10" required></div>
         <div id="minMaxText" style="font-size:11px;color:var(--muted);margin-top:4px;">Min: 10 - Max: 100000</div>
       </div>
@@ -480,7 +480,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     <div style="display:flex;gap:8px;margin-bottom:16px;">
       <span style="background:#fff;color:#0f172a;padding:8px 14px;border-radius:10px;font-weight:800;font-size:13px;"><i class="fa-solid fa-mobile-screen"></i> Mobile Money RDC</span>
     </div>
-    <p style="font-size:12px;font-weight:800;margin-bottom:12px;">PAIEMENT RDC & CARTE (M-PESA, ORANGE, AIRTEL, ILLICOCASH) 🇨🇩</p>
+    <p style="font-size:12px;font-weight:800;margin-bottom:12px;">PAIEMENT RDC & CARTE (M-PESA, ORANGE, AIRTEL, ILLICOCASH)</p>
     <div class="pay-grid">
       <div class="pay-card selected" onclick="selectPay('M-Pesa Vodacom RDC', '{{ s.mpesa_num }}', this)">
         <span class="pay-tag">RDC</span>
@@ -509,7 +509,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     </div>
 
     <div style="background:#131a2a;border:1px solid #1e293b;border-radius:14px;padding:14px;margin-top:16px;">
-      <div style="font-size:12px;color:#94a3b8;">Envoyez votre dépôt au numéro :</div>
+      <div style="font-size:12px;color:#94a3b8;">Envoyez votre depot au numero :</div>
       <div id="payNumber" style="font-size:18px;font-weight:800;color:#22c55e;margin:4px 0;">{{ s.mpesa_num }}</div>
       <div style="font-size:11px;color:#cbd5e1;">Taux du jour : 1 USD = {{ s.usd_to_fc }} FC</div>
     </div>
@@ -519,13 +519,13 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
       <div class="input-group">
         <label style="color:#fff;">Montant en USD (\$)</label>
         <div class="input-box" style="background:#1e293b;border-color:#334155;"><input type="number" step="0.5" min="1" name="amount_usd" id="depUsd" oninput="calcDep()" value="5" style="color:#fff;" required></div>
-        <div id="depFcInfo" style="font-size:12px;color:#22c55e;margin-top:4px;font-weight:700;">Équivalent à payer : 14,250 FC</div>
+        <div id="depFcInfo" style="font-size:12px;color:#22c55e;margin-top:4px;font-weight:700;">Equivalent a payer : 14,250 FC</div>
       </div>
       <div class="input-group">
-        <label style="color:#fff;">ID Transaction / Numéro expéditeur</label>
-        <div class="input-box" style="background:#1e293b;border-color:#334155;"><input type="text" name="reference" placeholder="Ex: MP261230... ou votre numéro" style="color:#fff;" required></div>
+        <label style="color:#fff;">ID Transaction / Numero expediteur</label>
+        <div class="input-box" style="background:#1e293b;border-color:#334155;"><input type="text" name="reference" placeholder="Ex: MP261230... ou votre numero" style="color:#fff;" required></div>
       </div>
-      <button type="submit" class="btn btn-grad">Confirmer le dépôt</button>
+      <button type="submit" class="btn btn-grad">Confirmer le depot</button>
     </form>
   </div>
 
@@ -538,7 +538,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
         <span>#{{ o.id }} - {{ o.service_name }}</span>
         <span style="color:#22c55e;">${{ "%.2f"|format(o.charge) }}</span>
       </div>
-      <div style="color:var(--muted);font-size:12px;margin:4px 0;">Qté: {{ o.quantity }} • Statut: <strong>{{ o.status }}</strong></div>
+      <div style="color:var(--muted);font-size:12px;margin:4px 0;">Qte: {{ o.quantity }} - Statut: <strong>{{ o.status }}</strong></div>
     </div>
     {% else %}<p style="color:var(--muted);font-size:13px;">Aucune commande pour le moment.</p>{% endfor %}
   </div>
@@ -558,7 +558,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
   <div class="card">
     <h3 style="font-weight:800;margin-bottom:12px;">Ouvrir un Ticket Support</h3>
     <form method="POST" action="/ticket">
-      <div class="input-group"><label>Sujet</label><div class="input-box"><input type="text" name="subject" placeholder="Problème commande ou dépôt" required></div></div>
+      <div class="input-group"><label>Sujet</label><div class="input-box"><input type="text" name="subject" placeholder="Probleme commande ou depot" required></div></div>
       <div class="input-group"><label>Message</label><div class="input-box"><textarea name="message" rows="3" required></textarea></div></div>
       <button type="submit" class="btn btn-green">Envoyer au support</button>
     </form>
@@ -608,7 +608,7 @@ function selectPay(method, num, el) {
 }
 function calcDep() {
   const u = parseFloat(document.getElementById('depUsd').value || 0);
-  document.getElementById('depFcInfo').innerText = 'Équivalent à payer : ' + Math.round(u * rateFc).toLocaleString() + ' FC';
+  document.getElementById('depFcInfo').innerText = 'Equivalent a payer : ' + Math.round(u * rateFc).toLocaleString() + ' FC';
 }
 calcPrice();
 </script></body></html>"""
@@ -636,38 +636,38 @@ ADMIN_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Admin - {{ s.site_na
   <div class="dash-grid-4">
     <div class="stat-box" style="background:#1e3a8a;border:none;"><div class="stat-num">{{ stats.users }}</div><div style="font-size:11px;">Total Users</div></div>
     <div class="stat-box" style="background:#065f46;border:none;"><div class="stat-num">{{ stats.orders }}</div><div style="font-size:11px;">Total Orders</div></div>
-    <div class="stat-box" style="background:#7f1d1d;border:none;"><div class="stat-num">{{ stats.pending_dep }}</div><div style="font-size:11px;">Dépôts en attente</div></div>
+    <div class="stat-box" style="background:#7f1d1d;border:none;"><div class="stat-num">{{ stats.pending_dep }}</div><div style="font-size:11px;">Depots en attente</div></div>
     <div class="stat-box" style="background:#78350f;border:none;"><div class="stat-num">{{ stats.services }}</div><div style="font-size:11px;">Services</div></div>
   </div>
 
   <div class="card" style="background:#131a2a;border-color:#1e293b;color:#fff;">
-    <h3 style="margin-bottom:12px;color:#22c55e;">Validation Dépôts Mobile Money RDC</h3>
+    <h3 style="margin-bottom:12px;color:#22c55e;">Validation Depots Mobile Money RDC</h3>
     {% for d in deposits %}
     <div style="border-bottom:1px solid #1e293b;padding:10px 0;font-size:13px;">
-      <div><strong>{{ d.username }}</strong> • {{ d.method }} • <strong>${{ "%.2f"|format(d.amount_usd) }}</strong> ({{ "{:,.0f}".format(d.amount_fc) }} FC)</div>
-      <div style="color:#94a3b8;font-size:12px;">Réf: {{ d.reference }} • Statut: {{ d.status }}</div>
+      <div><strong>{{ d.username }}</strong> - {{ d.method }} - <strong>${{ "%.2f"|format(d.amount_usd) }}</strong> ({{ "{:,.0f}".format(d.amount_fc) }} FC)</div>
+      <div style="color:#94a3b8;font-size:12px;">Ref: {{ d.reference }} - Statut: {{ d.status }}</div>
       {% if d.status == 'En attente' %}
       <div style="display:flex;gap:8px;margin-top:8px;">
-        <a href="/admin/approve_deposit/{{ d.id }}" style="background:#22c55e;color:#fff;padding:5px 12px;border-radius:8px;font-weight:700;font-size:12px;">Valider + Créditer</a>
+        <a href="/admin/approve_deposit/{{ d.id }}" style="background:#22c55e;color:#fff;padding:5px 12px;border-radius:8px;font-weight:700;font-size:12px;">Valider + Crediter</a>
         <a href="/admin/reject_deposit/{{ d.id }}" style="background:#ef4444;color:#fff;padding:5px 12px;border-radius:8px;font-weight:700;font-size:12px;">Refuser</a>
       </div>
       {% endif %}
     </div>
-    {% else %}<p style="color:#94a3b8;font-size:13px;">Aucun dépôt.</p>{% endfor %}
+    {% else %}<p style="color:#94a3b8;font-size:13px;">Aucun depot.</p>{% endfor %}
   </div>
 
   <form method="POST" action="/admin/settings" class="card" style="background:#131a2a;border-color:#1e293b;color:#fff;">
-    <h3 style="margin-bottom:12px;color:#f59e0b;">Réglages API, Taux FC & Numéros RDC</h3>
+    <h3 style="margin-bottom:12px;color:#f59e0b;">Reglages API, Taux FC & Numeros RDC</h3>
     <div class="input-group"><label style="color:#cbd5e1;">URL API Fournisseur</label><div class="input-box" style="background:#0f172a;"><input type="text" name="api_url" value="{{ s.api_url }}" placeholder="https://fournisseur.com" style="color:#fff;"></div></div>
-    <div class="input-group"><label style="color:#cbd5e1;">Clé API Fournisseur</label><div class="input-box" style="background:#0f172a;"><input type="text" name="api_key" value="{{ s.api_key }}" style="color:#fff;"></div></div>
-    <div class="input-group"><label style="color:#cbd5e1;">Marge bénéficiaire (%)</label><div class="input-box" style="background:#0f172a;"><input type="number" name="profit_margin" value="{{ s.profit_margin }}" style="color:#fff;"></div></div>
+    <div class="input-group"><label style="color:#cbd5e1;">Cle API Fournisseur</label><div class="input-box" style="background:#0f172a;"><input type="text" name="api_key" value="{{ s.api_key }}" style="color:#fff;"></div></div>
+    <div class="input-group"><label style="color:#cbd5e1;">Marge beneficiaire (%)</label><div class="input-box" style="background:#0f172a;"><input type="number" name="profit_margin" value="{{ s.profit_margin }}" style="color:#fff;"></div></div>
     <div class="input-group"><label style="color:#cbd5e1;">Taux 1 USD en Francs Congolais (FC)</label><div class="input-box" style="background:#0f172a;"><input type="number" name="usd_to_fc" value="{{ s.usd_to_fc }}" style="color:#fff;"></div></div>
-    <div class="input-group"><label style="color:#cbd5e1;">Numéro M-Pesa RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="mpesa_num" value="{{ s.mpesa_num }}" style="color:#fff;"></div></div>
-    <div class="input-group"><label style="color:#cbd5e1;">Numéro Airtel Money RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="airtel_num" value="{{ s.airtel_num }}" style="color:#fff;"></div></div>
-    <div class="input-group"><label style="color:#cbd5e1;">Numéro Orange Money RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="orange_num" value="{{ s.orange_num }}" style="color:#fff;"></div></div>
-    <div class="input-group"><label style="color:#cbd5e1;">Numéro Illicocash RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="illico_num" value="{{ s.illico_num }}" style="color:#fff;"></div></div>
-    <div class="input-group"><label style="color:#cbd5e1;">Numéro WhatsApp Support (sans +)</label><div class="input-box" style="background:#0f172a;"><input type="text" name="whatsapp_num" value="{{ s.whatsapp_num }}" style="color:#fff;"></div></div>
-    <button type="submit" class="btn btn-grad">Enregistrer les réglages</button>
+    <div class="input-group"><label style="color:#cbd5e1;">Numero M-Pesa RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="mpesa_num" value="{{ s.mpesa_num }}" style="color:#fff;"></div></div>
+    <div class="input-group"><label style="color:#cbd5e1;">Numero Airtel Money RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="airtel_num" value="{{ s.airtel_num }}" style="color:#fff;"></div></div>
+    <div class="input-group"><label style="color:#cbd5e1;">Numero Orange Money RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="orange_num" value="{{ s.orange_num }}" style="color:#fff;"></div></div>
+    <div class="input-group"><label style="color:#cbd5e1;">Numero Illicocash RDC</label><div class="input-box" style="background:#0f172a;"><input type="text" name="illico_num" value="{{ s.illico_num }}" style="color:#fff;"></div></div>
+    <div class="input-group"><label style="color:#cbd5e1;">Numero WhatsApp Support (sans +)</label><div class="input-box" style="background:#0f172a;"><input type="text" name="whatsapp_num" value="{{ s.whatsapp_num }}" style="color:#fff;"></div></div>
+    <button type="submit" class="btn btn-grad">Enregistrer les reglages</button>
   </form>
 
   <div class="card" style="background:#131a2a;border-color:#1e293b;color:#fff;">
@@ -680,27 +680,28 @@ ADMIN_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Admin - {{ s.site_na
 @app.route("/")
 def index():
     platforms = [
-        {"icon": "fa-brands fa-instagram", "bg": "#fce7f3", "color": "#db2777", "title": "Croissance Instagram", "desc": "Augmentez votre nombre d'abonnés, générez plus de likes et boostez les vues de vos Reels."},
-        {"icon": "fa-brands fa-facebook", "bg": "#dbeafe", "color": "#2563eb", "title": "Engagement Facebook", "desc": "Développez votre page professionnelle avec des abonnés, likes et vues vidéo réels."},
-        {"icon": "fa-brands fa-youtube", "bg": "#fee2e2", "color": "#dc2626", "title": "Autorité YouTube", "desc": "Faites décoller votre chaîne avec de vrais abonnés et des vues à haute rétention."},
-        {"icon": "fa-brands fa-tiktok", "bg": "#f1f5f9", "color": "#0f172a", "title": "Viralité TikTok", "desc": "Dominez l'algorithme For You. Propulsez vos vidéos avec des milliers de vues et likes."},
-        {"icon": "fa-brands fa-twitter", "bg": "#e0f2fe", "color": "#0284c7", "title": "Influence Twitter (X)", "desc": "Achetez des retweets, des likes et des abonnés pour donner plus de poids à votre marque."},
-        {"icon": "fa-brands fa-whatsapp", "bg": "#dcfce7", "color": "#16a34a", "title": "Marketing WhatsApp", "desc": "Optimisez vos chaînes et groupes WhatsApp avec des membres actifs."},
+        {"icon": "fa-brands fa-instagram", "bg": "#fce7f3", "color": "#db2777", "title": "Croissance Instagram", "desc": "Augmentez votre nombre d'abonnes, generez plus de likes et boostez les vues de vos Reels."},
+        {"icon": "fa-brands fa-facebook", "bg": "#dbeafe", "color": "#2563eb", "title": "Engagement Facebook", "desc": "Developpez votre page professionnelle avec des abonnes, likes et vues video reels."},
+        {"icon": "fa-brands fa-youtube", "bg": "#fee2e2", "color": "#dc2626", "title": "Autorite YouTube", "desc": "Faites decoller votre chaine avec de vrais abonnes et des vues a haute retention."},
+        {"icon": "fa-brands fa-tiktok", "bg": "#f1f5f9", "color": "#0f172a", "title": "Viralite TikTok", "desc": "Dominez l'algorithme For You. Propulsez vos videos avec des milliers de vues et likes."},
+        {"icon": "fa-brands fa-twitter", "bg": "#e0f2fe", "color": "#0284c7", "title": "Influence Twitter (X)", "desc": "Achetez des retweets, des likes et des abonnes pour donner plus de poids a votre marque."},
+        {"icon": "fa-brands fa-whatsapp", "bg": "#dcfce7", "color": "#16a34a", "title": "Marketing WhatsApp", "desc": "Optimisez vos chaines et groupes WhatsApp avec des membres actifs."},
     ]
     steps = [
-        {"num": "1", "title": "Inscription Rapide", "desc": "Créez votre compte gratuitement en une seconde. Tableau de bord sécurisé."},
-        {"num": "2", "title": "Recharge de Solde", "desc": "Déposez facilement via M-Pesa, Airtel Money, Orange Money, Illicocash ou Crypto."},
+        {"num": "1", "title": "Inscription Rapide", "desc": "Creez votre compte gratuitement en une seconde. Tableau de bord securise."},
+        {"num": "2", "title": "Recharge de Solde", "desc": "Deposez facilement via M-Pesa, Airtel Money, Orange Money, Illicocash ou Crypto."},
         {"num": "3", "title": "Passer une Commande", "desc": "Choisissez un service SMM, collez le lien de votre publication et confirmez."},
-        {"num": "4", "title": "Résultats Immédiats", "desc": "Profitez de services livrés à temps et regardez vos chiffres augmenter."},
+        {"num": "4", "title": "Resultats Immediats", "desc": "Profitez de services livres a temps et regardez vos chiffres augmenter."},
     ]
     atouts = [
-        {"icon": "fa-solid fa-shield-halved", "title": "Sans Mot de Passe", "desc": "Aucun accès à votre compte n'est requis. Seul votre lien public suffit."},
-        {"icon": "fa-solid fa-code", "title": "API Performante", "desc": "Prise en charge API complète pour les revendeurs et agences."},
-        {"icon": "fa-solid fa-headset", "title": "Support 24/7", "desc": "Notre équipe d'assistance dédiée répond à toutes vos questions sur WhatsApp."},
-        {"icon": "fa-solid fa-gauge-high", "title": "Tableau de Bord Intuitif", "desc": "Suivez vos commandes et conversions USD/FC en temps réel."},
-        {"icon": "fa-solid fa-tags", "title": "Tarifs Imbattables", "desc": "Prix directs fournisseur accessibles à tous les budgets en RDC."},
-        {"icon": "fa-solid fa-truck-fast", "title": "Livraison Express", "desc": "Traitement automatisé en quelques secondes après validation."},
+        {"icon": "fa-solid fa-shield-halved", "title": "Sans Mot de Passe", "desc": "Aucun acces a votre compte n'est requis. Seul votre lien public suffit."},
+        {"icon": "fa-solid fa-code", "title": "API Performante", "desc": "Prise en charge API complete pour les revendeurs et agences."},
+        {"icon": "fa-solid fa-headset", "title": "Support 24/7", "desc": "Notre equipe d'assistance dediee repond a toutes vos questions sur WhatsApp."},
+        {"icon": "fa-solid fa-gauge-high", "title": "Tableau de Bord Intuitif", "desc": "Suivez vos commandes et conversions USD/FC en temps reel."},
+        {"icon": "fa-solid fa-tags", "title": "Tarifs Imbattables", "desc": "Prix directs fournisseur accessibles a tous les budgets en RDC."},
+        {"icon": "fa-solid fa-truck-fast", "title": "Livraison Express", "desc": "Traitement automatise en quelques secondes apres validation."},
     ]
     countries = [
-        {"flag": "🇨🇩", "name": "RD Congo", "desc": "Influence massive, vues et followers ciblés pour une visibilité rapide en République Démocratique du Congo."},
-        {"flag": "🇨🇮", "name": "Côte d'Ivoire", "desc": "Ciblage précis pour influencer la communauté ivoir
+        {"flag": "CD", "name": "RD Congo", "desc": "Influence massive, vues et followers cibles pour une visibilite rapide en Republique Democratique du Congo."},
+        {"flag": "CI", "name": "Cote d'Ivoire", "desc": "Ciblage precis pour influencer la communaute ivoirienne."},
+        
