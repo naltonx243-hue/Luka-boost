@@ -4,7 +4,7 @@ import hashlib
 import secrets
 from datetime import datetime
 import requests
-from flask import Flask, request, redirect, url_for, session, jsonify, render_template_string
+from flask import Flask, request, redirect, session, render_template_string
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "lukaboost_rdc_secret_key_2026")
@@ -86,8 +86,7 @@ def init_db():
         "airtel_num": "+243 99 000 0000",
         "orange_num": "+243 89 000 0000",
         "illico_num": "+243 80 000 0000",
-        "whatsapp_num": "243824387288",
-        "announcement": "Rejoignez notre canal WhatsApp officiel RDC pour les promos !"
+        "whatsapp_num": "243824387288"
     }
     for k, v in defaults.items():
         c.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
@@ -140,9 +139,8 @@ BASE_CSS = """
 <style>
 :root {
   --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
-  --border: #e2e8f0; --green: #22c55e; --green-soft: #dcfce7;
-  --grad: linear-gradient(90deg, #f59e0b 0%, #22c55e 100%);
-  --dark: #0b0f19; --input-bg: #f1f5f9;
+  --border: #e2e8f0; --green: #22c55e; --grad: linear-gradient(90deg, #f59e0b 0%, #22c55e 100%);
+  --input-bg: #f1f5f9;
 }
 body.dark {
   --bg: #0b0f19; --card: #131a2a; --text: #f8fafc; --muted: #94a3b8;
@@ -156,31 +154,30 @@ a { text-decoration: none; color: inherit; }
 .topbar.dark-bar { background: #0b0f19; border-bottom: 1px solid #1e293b; color: #fff; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; }
 .brand-icon { width: 34px; height: 34px; border-radius: 10px; background: #0f172a; color: #facc15; display: flex; align-items: center; justify-content: center; font-size: 16px; }
-.badge-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 99px; border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
-.title-xl { font-size: 30px; font-weight: 800; line-height: 1.2; margin: 14px 0; }
+.badge-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 99px; border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.title-xl { font-size: 28px; font-weight: 800; line-height: 1.2; margin: 14px 0; }
 .text-green { color: #22c55e; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 22px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(15,23,42,.04); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 20px; border-radius: 99px; font-weight: 700; font-size: 15px; border: none; cursor: pointer; transition: .2s; }
-.btn-green { background: #4ade80; color: #fff; box-shadow: 0 6px 18px rgba(74,222,128,.35); }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(15,23,42,.04); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 20px; border-radius: 99px; font-weight: 700; font-size: 15px; border: none; cursor: pointer; }
+.btn-green { background: #4ade80; color: #fff; }
 .btn-dark { background: #0f172a; color: #fff; }
 .btn-grad { background: var(--grad); color: #fff; border-radius: 14px; }
 .input-group { margin-bottom: 14px; text-align: left; }
-.input-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+.input-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
 .input-box { display: flex; align-items: center; background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; }
 .input-box i { color: var(--muted); margin-right: 10px; }
 .input-box input, .input-box select, .input-box textarea { width: 100%; border: none; background: transparent; padding: 13px 0; color: var(--text); font-size: 14px; outline: none; }
 .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; text-align: center; margin-bottom: 12px; }
-.stat-num { font-size: 32px; font-weight: 800; }
-.step-num { width: 52px; height: 52px; border-radius: 14px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; margin: 0 auto 14px; }
+.stat-num { font-size: 30px; font-weight: 800; }
+.step-num { width: 50px; height: 50px; border-radius: 14px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; margin: 0 auto 14px; }
 .step-num.green { background: #4ade80; }
-.plat-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 14px; }
+.plat-icon { width: 50px; height: 50px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin: 0 auto 14px; }
 .footer-dark { background: #0b0f19; color: #cbd5e1; padding: 36px 20px; margin-top: 30px; }
 .footer-dark h3 { color: #fff; font-size: 18px; margin-bottom: 12px; }
 .footer-line { width: 32px; height: 3px; background: #22c55e; border-radius: 4px; margin-bottom: 16px; }
 .wa-float { position: fixed; right: 18px; bottom: 20px; width: 54px; height: 54px; border-radius: 50%; background: #22c55e; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 8px 24px rgba(34,197,94,.45); z-index: 99; }
 .alert { padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; margin-bottom: 14px; background: #dcfce7; color: #166534; }
 .alert.err { background: #fee2e2; color: #991b1b; }
-/* Dashboard Specific */
 .dash-grid-4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
 .mini-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: flex; align-items: center; gap: 10px; }
 .net-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
@@ -201,7 +198,7 @@ a { text-decoration: none; color: inherit; }
 HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - Panel SMM RDC & Afrique</title>""" + BASE_CSS + """</head><body>
 <div class="topbar">
   <a href="/" class="brand"><div class="brand-icon"><i class="fa-solid fa-rocket"></i></div><span>Luka-<span class="text-green">Boost</span></span></a>
-  <div style="display:flex;gap:8px;">
+  <div>
     {% if user %}
       <a href="/dashboard" class="btn btn-green" style="padding:8px 16px;font-size:13px;">Tableau de bord</a>
     {% else %}
@@ -227,7 +224,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     <a href="/services-public" class="btn btn-dark">Voir Nos Services</a>
   </div>
 
-  <!-- Espace Client Login Card -->
   <div class="card" id="login">
     <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Espace Client</h2>
     <p style="color:var(--muted);font-size:13px;margin-bottom:18px;">Connectez-vous à votre tableau de bord</p>
@@ -243,7 +239,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     <p style="margin-top:14px;font-size:13px;color:var(--muted);">Pas encore de compte ? <a href="/register" class="text-green" style="font-weight:700;">S'inscrire</a></p>
   </div>
 
-  <!-- Croissance -->
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-chart-line text-green"></i> NOTRE CROISSANCE</div>
     <h2 class="title-xl">Une Évolution <span class="text-green">Constante</span></h2>
@@ -252,7 +247,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     <div class="stat-box"><div class="stat-num">1,524,300+</div><div style="font-size:12px;font-weight:700;color:var(--muted);">COMMANDES TRAITÉES</div></div>
   </div>
 
-  <!-- Réseaux Sociaux -->
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-layer-group text-green"></i> RÉSEAUX SOCIAUX</div>
     <h2 class="title-xl">Solutions Pour <span class="text-green">Toutes Les Plateformes</span></h2>
@@ -265,7 +259,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     {% endfor %}
   </div>
 
-  <!-- Comment ça marche -->
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-shoe-prints text-green"></i> PROCESSUS SIMPLE</div>
     <h2 class="title-xl">Comment Ça <span class="text-green">Marche</span></h2>
@@ -278,7 +271,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     {% endfor %}
   </div>
 
-  <!-- Nos Atouts -->
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-star text-green"></i> NOS ATOUTS</div>
     <h2 class="title-xl">Pourquoi Choisir <span class="text-green">Notre Panel ?</span></h2>
@@ -291,7 +283,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     {% endfor %}
   </div>
 
-  <!-- Services Géolocalisés -->
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-location-dot text-green"></i> SERVICES GÉOLOCALISÉS</div>
     <h2 class="title-xl">Développez Votre <span class="text-green">Portée Mondiale</span></h2>
@@ -304,7 +295,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     {% endfor %}
   </div>
 
-  <!-- Paiements -->
   <div style="margin-top:32px;">
     <div class="badge-pill"><i class="fa-solid fa-credit-card text-green"></i> PAIEMENT FLEXIBLE</div>
     <h2 class="title-xl">Méthodes de Paiement <span class="text-green">Sécurisées</span></h2>
@@ -317,7 +307,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     {% endfor %}
   </div>
 
-  <!-- Support & FAQ -->
   <div class="card" style="margin-top:24px;">
     <div class="badge-pill"><i class="fa-solid fa-headset text-green"></i> SUPPORT CLIENT</div>
     <h2 class="title-xl">Besoin <span class="text-green">d'Assistance ?</span></h2>
@@ -380,12 +369,11 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     <button onclick="document.getElementById('drawer').classList.add('open')" style="background:none;border:none;color:#fff;font-size:22px;cursor:pointer;"><i class="fa-solid fa-bars"></i></button>
     <a href="/dashboard" class="brand"><div class="brand-icon" style="background:#facc15;color:#0f172a;"><i class="fa-solid fa-rocket"></i></div><span>Luka-<span class="text-green">Boost</span></span></a>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;">
+  <div>
     <button onclick="document.body.classList.toggle('dark')" style="background:#1e293b;border:none;color:#facc15;padding:7px 11px;border-radius:99px;cursor:pointer;"><i class="fa-solid fa-moon"></i> / <i class="fa-solid fa-sun"></i></button>
   </div>
 </div>
 
-<!-- Drawer Menu -->
 <div class="drawer" id="drawer" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="drawer-panel">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
@@ -409,7 +397,6 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
 <div class="container">
   {% if msg %}<div class="alert {{ 'err' if err else '' }}" style="margin-top:14px;">{{ msg }}</div>{% endif %}
 
-  <!-- 4 Top Cards -->
   <div class="dash-grid-4">
     <div class="mini-card">
       <div style="width:36px;height:36px;border-radius:10px;background:#ffedd5;color:#f97316;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-user"></i></div>
@@ -430,7 +417,6 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
   </div>
 
   {% if tab == 'order' %}
-  <!-- 12 Social Network Filter Grid -->
   <div class="net-grid">
     <div class="net-btn active" onclick="filterPlat('ALL', this)"><i class="fa-solid fa-layer-group"></i></div>
     <div class="net-btn" onclick="filterPlat('TikTok', this)"><i class="fa-brands fa-tiktok"></i></div>
@@ -494,7 +480,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     <div style="display:flex;gap:8px;margin-bottom:16px;">
       <span style="background:#fff;color:#0f172a;padding:8px 14px;border-radius:10px;font-weight:800;font-size:13px;"><i class="fa-solid fa-mobile-screen"></i> Mobile Money RDC</span>
     </div>
-    <p style="font-size:12px;font-weight:800;letter-spacing:.5px;margin-bottom:12px;">PAIEMENT RDC & CARTE (M-PESA, ORANGE, AIRTEL, ILLICOCASH) 🇨🇩</p>
+    <p style="font-size:12px;font-weight:800;margin-bottom:12px;">PAIEMENT RDC & CARTE (M-PESA, ORANGE, AIRTEL, ILLICOCASH) 🇨🇩</p>
     <div class="pay-grid">
       <div class="pay-card selected" onclick="selectPay('M-Pesa Vodacom RDC', '{{ s.mpesa_num }}', this)">
         <span class="pay-tag">RDC</span>
@@ -654,7 +640,6 @@ ADMIN_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Admin - {{ s.site_na
     <div class="stat-box" style="background:#78350f;border:none;"><div class="stat-num">{{ stats.services }}</div><div style="font-size:11px;">Services</div></div>
   </div>
 
-  <!-- Dépôts à valider -->
   <div class="card" style="background:#131a2a;border-color:#1e293b;color:#fff;">
     <h3 style="margin-bottom:12px;color:#22c55e;">Validation Dépôts Mobile Money RDC</h3>
     {% for d in deposits %}
@@ -671,7 +656,6 @@ ADMIN_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Admin - {{ s.site_na
     {% else %}<p style="color:#94a3b8;font-size:13px;">Aucun dépôt.</p>{% endfor %}
   </div>
 
-  <!-- Paramètres API & RDC -->
   <form method="POST" action="/admin/settings" class="card" style="background:#131a2a;border-color:#1e293b;color:#fff;">
     <h3 style="margin-bottom:12px;color:#f59e0b;">Réglages API, Taux FC & Numéros RDC</h3>
     <div class="input-group"><label style="color:#cbd5e1;">URL API Fournisseur</label><div class="input-box" style="background:#0f172a;"><input type="text" name="api_url" value="{{ s.api_url }}" placeholder="https://fournisseur.com" style="color:#fff;"></div></div>
@@ -704,4 +688,19 @@ def index():
         {"icon": "fa-brands fa-whatsapp", "bg": "#dcfce7", "color": "#16a34a", "title": "Marketing WhatsApp", "desc": "Optimisez vos chaînes et groupes WhatsApp avec des membres actifs."},
     ]
     steps = [
-        {"num": "1", "title": "Inscription Rapide",
+        {"num": "1", "title": "Inscription Rapide", "desc": "Créez votre compte gratuitement en une seconde. Tableau de bord sécurisé."},
+        {"num": "2", "title": "Recharge de Solde", "desc": "Déposez facilement via M-Pesa, Airtel Money, Orange Money, Illicocash ou Crypto."},
+        {"num": "3", "title": "Passer une Commande", "desc": "Choisissez un service SMM, collez le lien de votre publication et confirmez."},
+        {"num": "4", "title": "Résultats Immédiats", "desc": "Profitez de services livrés à temps et regardez vos chiffres augmenter."},
+    ]
+    atouts = [
+        {"icon": "fa-solid fa-shield-halved", "title": "Sans Mot de Passe", "desc": "Aucun accès à votre compte n'est requis. Seul votre lien public suffit."},
+        {"icon": "fa-solid fa-code", "title": "API Performante", "desc": "Prise en charge API complète pour les revendeurs et agences."},
+        {"icon": "fa-solid fa-headset", "title": "Support 24/7", "desc": "Notre équipe d'assistance dédiée répond à toutes vos questions sur WhatsApp."},
+        {"icon": "fa-solid fa-gauge-high", "title": "Tableau de Bord Intuitif", "desc": "Suivez vos commandes et conversions USD/FC en temps réel."},
+        {"icon": "fa-solid fa-tags", "title": "Tarifs Imbattables", "desc": "Prix directs fournisseur accessibles à tous les budgets en RDC."},
+        {"icon": "fa-solid fa-truck-fast", "title": "Livraison Express", "desc": "Traitement automatisé en quelques secondes après validation."},
+    ]
+    countries = [
+        {"flag": "🇨🇩", "name": "RD Congo", "desc": "Influence massive, vues et followers ciblés pour une visibilité rapide en République Démocratique du Congo."},
+        {"flag": "🇨🇮", "name": "Côte d'Ivoire", "desc": "Ciblage précis pour influencer la communauté ivoir
