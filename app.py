@@ -63,15 +63,6 @@ def init_db():
         status TEXT DEFAULT 'En attente',
         created_at TEXT
     )""")
-    c.execute("""CREATE TABLE IF NOT EXISTS tickets (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER,
-        subject TEXT,
-        message TEXT,
-        reply TEXT DEFAULT '',
-        status TEXT DEFAULT 'Ouvert',
-        created_at TEXT
-    )""")
     c.execute("""CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT
@@ -94,19 +85,18 @@ def init_db():
     c.execute("SELECT COUNT(*) FROM services")
     if c.fetchone()[0] == 0:
         demo_services = [
-            (101, "TikTok", "TikTok - Likes [Profils HQ]", "TikTok Likes ~ Haute Qualite & Rapide", 0.85, 10, 500000, "5 minutes"),
-            (102, "TikTok", "TikTok - Vues [Ultra Rapide]", "TikTok Vues ~ Instantane (Monetisable)", 0.15, 100, 1000000, "2 minutes"),
-            (103, "TikTok", "TikTok - Abonnes [Garanti]", "TikTok Abonnes Reels ~ Recharge 30j", 2.90, 10, 100000, "25 minutes"),
-            (201, "Instagram", "Instagram - Abonnes [HQ]", "Instagram Abonnes ~ Profils Actifs", 1.80, 10, 200000, "15 minutes"),
-            (202, "Instagram", "Instagram - Likes [Instantane]", "Instagram Likes ~ Demarrage 0-1 min", 0.45, 10, 100000, "3 minutes"),
-            (301, "Facebook", "Facebook - Abonnes Page", "Facebook Page Likes + Followers", 2.40, 20, 100000, "30 minutes"),
-            (302, "Facebook", "Facebook - Vues Video", "Facebook Vues Reels & Videos", 0.35, 100, 500000, "10 minutes"),
-            (401, "YouTube", "YouTube - Vues Haute Retention", "YouTube Vues ~ Securise AdSense", 2.20, 100, 500000, "1 heure"),
-            (402, "YouTube", "YouTube - Abonnes", "YouTube Abonnes ~ Sans Chute", 8.50, 10, 50000, "2 heures"),
-            (501, "Telegram", "Telegram - Membres Canal", "Telegram Membres Groupe/Canal", 1.60, 50, 200000, "10 minutes"),
-            (601, "X", "Twitter (X) - Abonnes", "X Followers ~ Haute Qualite", 3.10, 10, 50000, "20 minutes"),
-            (701, "WhatsApp", "WhatsApp - Membres Chaine", "WhatsApp Channel Followers", 4.50, 10, 50000, "30 minutes"),
-            (801, "Spotify", "Spotify - Ecoutes & Abonnes", "Spotify Plays Premium", 1.90, 100, 500000, "45 minutes"),
+            (101, "TikTok", "TikTok - Likes", "TikTok Likes ~ Haute Qualite", 0.85, 10, 500000, "5 minutes"),
+            (102, "TikTok", "TikTok - Vues", "TikTok Vues ~ Ultra Rapide", 0.15, 100, 1000000, "2 minutes"),
+            (103, "TikTok", "TikTok - Abonnes", "TikTok Abonnes Reels ~ 30j", 2.90, 10, 100000, "25 minutes"),
+            (201, "Instagram", "Instagram - Abonnes", "Instagram Abonnes ~ Actifs", 1.80, 10, 200000, "15 minutes"),
+            (202, "Instagram", "Instagram - Likes", "Instagram Likes ~ Instantane", 0.45, 10, 100000, "3 minutes"),
+            (301, "Facebook", "Facebook - Page", "Facebook Page Likes + Followers", 2.40, 20, 100000, "30 minutes"),
+            (302, "Facebook", "Facebook - Vues", "Facebook Vues Reels & Videos", 0.35, 100, 500000, "10 minutes"),
+            (401, "YouTube", "YouTube - Vues", "YouTube Vues Haute Retention", 2.20, 100, 500000, "1 heure"),
+            (402, "YouTube", "YouTube - Abonnes", "YouTube Abonnes Sans Chute", 8.50, 10, 50000, "2 heures"),
+            (501, "Telegram", "Telegram - Membres", "Telegram Membres Canal/Groupe", 1.60, 50, 200000, "10 minutes"),
+            (601, "X", "Twitter X - Followers", "X Followers Haute Qualite", 3.10, 10, 50000, "20 minutes"),
+            (701, "WhatsApp", "WhatsApp - Chaine", "WhatsApp Channel Followers", 4.50, 10, 50000, "30 minutes"),
         ]
         c.executemany("INSERT INTO services (api_service_id, platform, category, name, rate, min_qty, max_qty, avg_time) VALUES (?,?,?,?,?,?,?,?)", demo_services)
     conn.commit()
@@ -138,10 +128,8 @@ ICONS = {
     "yt": '<svg viewBox="0 0 24 24" width="22" height="22" fill="#ef4444"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#fff"/></svg>',
     "tg": '<svg viewBox="0 0 24 24" width="22" height="22" fill="#0ea5e9"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
     "wa": '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
-    "x": '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
-    "spotify": '<svg viewBox="0 0 24 24" width="22" height="22" fill="#22c55e"><circle cx="12" cy="12" r="10"/><path d="M8 14.5c2.5-1 5.5-1 8 .5M7 11.5c3-1.2 7-1.2 10 .5M6.5 8.5c3.5-1.5 8-1.5 11.5 .5" stroke="#0f172a" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>'
+    "x": '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
 }
-
 BASE_CSS = """
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -153,27 +141,26 @@ body.dark{--bg:#090d16;--card:#111827;--text:#f8fafc;--muted:#94a3b8;--border:#1
 body{background:var(--bg);color:var(--text);transition:.2s;padding-bottom:44px}
 a{text-decoration:none;color:inherit}
 .container{max-width:500px;margin:0 auto;padding:0 16px}
-.topbar{background:rgba(255,255,255,.95);backdrop-filter:blur(10px);border-bottom:1px solid #e2e8f0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.topbar{background:rgba(255,255,255,.95);border-bottom:1px solid #e2e8f0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
 .topbar.dark-bar{background:#090d16;border-bottom:1px solid #1f2937;color:#fff}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.4px}
-.brand-logo{width:36px;height:36px;border-radius:11px;background:#0f172a;color:#facc15;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(15,23,42,.2)}
-.badge-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 15px;border-radius:99px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
-.title-xl{font-size:29px;font-weight:800;line-height:1.18;margin:14px 0;letter-spacing:-.5px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.brand-logo{width:36px;height:36px;border-radius:11px;background:#0f172a;color:#facc15;display:flex;align-items:center;justify-content:center}
+.badge-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 15px;border-radius:99px;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;font-size:11px;font-weight:800;text-transform:uppercase}
+.title-xl{font-size:28px;font-weight:800;line-height:1.2;margin:14px 0}
 .text-green{color:#22c55e}
 .card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:22px;margin-bottom:16px;box-shadow:0 6px 24px rgba(15,23,42,.04)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px 20px;border-radius:99px;font-weight:700;font-size:15px;border:none;cursor:pointer;transition:.15s}
-.btn:active{transform:scale(.98)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px 20px;border-radius:99px;font-weight:700;font-size:15px;border:none;cursor:pointer}
 .btn-green{background:linear-gradient(135deg,#4ade80,#22c55e);color:#fff;box-shadow:0 8px 20px rgba(34,197,94,.3)}
-.btn-dark{background:#0f172a;color:#fff;box-shadow:0 8px 20px rgba(15,23,42,.18)}
-.btn-grad{background:var(--grad);color:#fff;border-radius:14px;box-shadow:0 8px 20px rgba(34,197,94,.25)}
+.btn-dark{background:#0f172a;color:#fff}
+.btn-grad{background:var(--grad);color:#fff;border-radius:14px}
 .input-group{margin-bottom:14px;text-align:left}
-.input-group label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--text)}
+.input-group label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
 .input-box{display:flex;align-items:center;background:var(--input-bg);border:1px solid var(--border);border-radius:13px;padding:0 14px}
-.input-box input,.input-box select,.input-box textarea{width:100%;border:none;background:transparent;padding:13px 0;color:var(--text);font-size:14px;font-weight:500;outline:none}
-.stat-box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;text-align:center;margin-bottom:12px;box-shadow:0 4px 16px rgba(15,23,42,.03)}
-.stat-num{font-size:32px;font-weight:800;letter-spacing:-.5px}
+.input-box input,.input-box select,.input-box textarea{width:100%;border:none;background:transparent;padding:13px 0;color:var(--text);font-size:14px;outline:none}
+.stat-box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;text-align:center;margin-bottom:12px}
+.stat-num{font-size:32px;font-weight:800}
 .step-num{width:52px;height:52px;border-radius:15px;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;margin:0 auto 14px}
-.step-num.green{background:#22c55e;box-shadow:0 6px 16px rgba(34,197,94,.35)}
+.step-num.green{background:#22c55e}
 .plat-icon{width:54px;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
 .flag-badge{width:56px;height:56px;border-radius:16px;background:#f0fdf4;border:2px solid #bbf7d0;color:#15803d;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
 .footer-dark{background:#090d16;color:#cbd5e1;padding:40px 20px;margin-top:36px}
@@ -183,48 +170,45 @@ a{text-decoration:none;color:inherit}
 .alert{padding:13px 16px;border-radius:14px;font-size:13px;font-weight:700;margin-bottom:14px;background:#dcfce7;color:#166534}
 .alert.err{background:#fee2e2;color:#991b1b}
 .dash-grid-4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-.mini-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:13px;display:flex;align-items:center;gap:11px;box-shadow:0 4px 14px rgba(15,23,42,.03)}
+.mini-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:13px;display:flex;align-items:center;gap:11px}
 .mini-ico{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0}
 .net-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
 .net-btn{background:#0f172a;color:#fff;border:2px solid transparent;border-radius:14px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;cursor:pointer}
-.net-btn.active{border-color:#22c55e;background:#1e293b;box-shadow:0 4px 12px rgba(34,197,94,.25)}
-.drawer{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(3px);z-index:100;display:none}
+.net-btn.active{border-color:#22c55e;background:#1e293b}
+.drawer{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;display:none}
 .drawer.open{display:block}
-.drawer-panel{width:285px;height:100%;background:#090d16;color:#fff;padding:18px;overflow-y:auto;border-right:1px solid #1f2937}
+.drawer-panel{width:285px;height:100%;background:#090d16;color:#fff;padding:18px;overflow-y:auto}
 .drawer-profile{background:#111827;border:1px solid #22c55e;border-radius:18px;padding:18px 14px;text-align:center;margin-bottom:18px;position:relative;overflow:hidden}
-.ribbon-new{position:absolute;top:12px;right:-28px;background:var(--grad);color:#fff;font-size:9px;font-weight:800;padding:3px 30px;transform:rotate(45deg);letter-spacing:.5px}
+.ribbon-new{position:absolute;top:12px;right:-28px;background:var(--grad);color:#fff;font-size:9px;font-weight:800;padding:3px 30px;transform:rotate(45deg)}
 .drawer-link{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:13px;color:#cbd5e1;font-size:14px;font-weight:700;margin-bottom:5px}
 .drawer-link.active{background:var(--grad);color:#fff}
 .pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.pay-card{background:#fff;color:#0f172a;border-radius:18px;padding:16px 12px;text-align:center;position:relative;cursor:pointer;border:2.5px solid transparent;transition:.15s}
-.pay-card.selected{border-color:#22c55e;box-shadow:0 6px 20px rgba(34,197,94,.3)}
+.pay-card{background:#fff;color:#0f172a;border-radius:18px;padding:16px 12px;text-align:center;position:relative;cursor:pointer;border:2.5px solid transparent}
+.pay-card.selected{border-color:#22c55e}
 .pay-tag{position:absolute;top:8px;right:8px;font-size:9px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 7px;border-radius:6px}
 .pay-badge{width:46px;height:46px;border-radius:13px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;margin:0 auto 8px}
 </style>
 """
+
 HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - Panel SMM RDC & Afrique</title>""" + BASE_CSS + """</head><body>
 <div class="topbar">
   <a href="/" class="brand"><div class="brand-logo">""" + ICONS["rocket"] + """</div><span>Luka-<span class="text-green">Boost</span></span></a>
   <div>{% if user %}<a href="/dashboard" class="btn btn-green" style="padding:9px 18px;font-size:13px;">Dashboard</a>{% else %}<a href="/register" class="btn btn-dark" style="padding:9px 18px;font-size:13px;">S'inscrire</a>{% endif %}</div>
 </div>
-
 <div class="container" style="text-align:center;padding-top:26px;">
   {% if msg %}<div class="alert {{ 'err' if err else '' }}">{{ msg }}</div>{% endif %}
   <div class="badge-pill">""" + ICONS["shield"] + """ PANEL SECURISE ET FIABLE</div>
   <h1 class="title-xl">Fournisseur SMM Panel <span class="text-green">Fiable & Ultra-Rapide</span></h1>
-  <p style="color:var(--muted);font-size:14px;line-height:1.6;margin-bottom:20px;">
-    {{ s.site_name }} est la solution professionnelle ideale pour propulser votre presence sur les reseaux sociaux en RDC et en Afrique.
-  </p>
+  <p style="color:var(--muted);font-size:14px;line-height:1.6;margin-bottom:20px;">{{ s.site_name }} est la solution professionnelle ideale pour propulser votre presence sur les reseaux sociaux en RDC et en Afrique.</p>
   <div style="text-align:left;max-width:340px;margin:0 auto 22px;font-size:13.5px;font-weight:600;display:flex;flex-direction:column;gap:10px;">
-    <div style="display:flex;align-items:center;gap:10px;"><span style="color:#22c55e;font-weight:800;">✓</span> Services Premium et Actifs</div>
-    <div style="display:flex;align-items:center;gap:10px;"><span style="color:#f59e0b;font-weight:800;">★</span> Des tarifs exceptionnels des 0.001$/K</div>
-    <div style="display:flex;align-items:center;gap:10px;"><span style="color:#eab308;font-weight:800;">⚡</span> Demarrage Automatique et Instantane</div>
+    <div>✓ Services Premium et Actifs</div>
+    <div>★ Des tarifs exceptionnels des 0.001$/K</div>
+    <div>⚡ Demarrage Automatique et Instantane</div>
   </div>
   <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:28px;">
     <a href="/register" class="btn btn-green">Creer un Compte</a>
     <a href="/services-public" class="btn btn-dark">Voir Nos Services</a>
   </div>
-
   <div class="card" id="login">
     <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Espace Client</h2>
     <p style="color:var(--muted);font-size:13px;margin-bottom:18px;">Connectez-vous a votre tableau de bord</p>
@@ -235,7 +219,6 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     </form>
     <p style="margin-top:14px;font-size:13px;color:var(--muted);">Pas encore de compte ? <a href="/register" class="text-green" style="font-weight:700;">S'inscrire</a></p>
   </div>
-
   <div style="margin-top:32px;">
     <div class="badge-pill">NOTRE CROISSANCE</div>
     <h2 class="title-xl">Une Evolution <span class="text-green">Constante</span></h2>
@@ -243,95 +226,48 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
     <div class="stat-box"><div class="stat-num" style="color:#f59e0b;">4,850+</div><div style="font-size:11px;font-weight:800;color:var(--muted);margin-top:4px;">SERVICES ACTIFS</div></div>
     <div class="stat-box"><div class="stat-num">1,524,300+</div><div style="font-size:11px;font-weight:800;color:var(--muted);margin-top:4px;">COMMANDES TRAITEES</div></div>
   </div>
-
   <div style="margin-top:32px;">
     <div class="badge-pill">RESEAUX SOCIAUX</div>
     <h2 class="title-xl">Solutions Pour <span class="text-green">Toutes Les Plateformes</span></h2>
-    {% for p in platforms %}
-    <div class="card">
-      <div class="plat-icon" style="background:{{ p.bg }};">{{ p.svg|safe }}</div>
-      <h3 style="font-size:18px;font-weight:800;margin-bottom:8px;">{{ p.title }}</h3>
-      <p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ p.desc }}</p>
-    </div>
-    {% endfor %}
+    {% for p in platforms %}<div class="card"><div class="plat-icon" style="background:{{ p.bg }};">{{ p.svg|safe }}</div><h3 style="font-size:18px;font-weight:800;margin-bottom:8px;">{{ p.title }}</h3><p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ p.desc }}</p></div>{% endfor %}
   </div>
-
   <div style="margin-top:32px;">
     <div class="badge-pill">PROCESSUS SIMPLE</div>
     <h2 class="title-xl">Comment Ca <span class="text-green">Marche</span></h2>
-    {% for st in steps %}
-    <div class="card">
-      <div class="step-num {{ 'green' if st.num == '4' else '' }}">{{ st.num }}</div>
-      <h3 style="font-size:18px;font-weight:800;margin-bottom:8px;">{{ st.title }}</h3>
-      <p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ st.desc }}</p>
-    </div>
-    {% endfor %}
+    {% for st in steps %}<div class="card"><div class="step-num {{ 'green' if st.num == '4' else '' }}">{{ st.num }}</div><h3 style="font-size:18px;font-weight:800;margin-bottom:8px;">{{ st.title }}</h3><p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ st.desc }}</p></div>{% endfor %}
   </div>
-
   <div style="margin-top:32px;">
     <div class="badge-pill">NOS ATOUTS</div>
     <h2 class="title-xl">Pourquoi Choisir <span class="text-green">Notre Panel ?</span></h2>
-    {% for at in atouts %}
-    <div class="card">
-      <div class="plat-icon" style="background:#dcfce7;color:#16a34a;font-weight:800;font-size:20px;">{{ at.sym }}</div>
-      <h3 style="font-size:18px;font-weight:800;margin-bottom:8px;">{{ at.title }}</h3>
-      <p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ at.desc }}</p>
-    </div>
-    {% endfor %}
+    {% for at in atouts %}<div class="card"><div class="plat-icon" style="background:#dcfce7;color:#16a34a;font-weight:800;font-size:20px;">{{ at.sym }}</div><h3 style="font-size:18px;font-weight:800;margin-bottom:8px;">{{ at.title }}</h3><p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ at.desc }}</p></div>{% endfor %}
   </div>
-
   <div style="margin-top:32px;">
     <div class="badge-pill">SERVICES GEOLOCALISES</div>
     <h2 class="title-xl">Developpez Votre <span class="text-green">Portee Mondiale</span></h2>
-    {% for c in countries %}
-    <div class="card">
-      <div class="flag-badge">{{ c.code }}</div>
-      <h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">SMM Panel {{ c.name }}</h3>
-      <p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ c.desc }}</p>
-    </div>
-    {% endfor %}
+    {% for c in countries %}<div class="card"><div class="flag-badge">{{ c.code }}</div><h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">SMM Panel {{ c.name }}</h3><p style="color:var(--muted);font-size:13px;line-height:1.5;">{{ c.desc }}</p></div>{% endfor %}
   </div>
-
   <div style="margin-top:32px;">
     <div class="badge-pill">PAIEMENT FLEXIBLE</div>
     <h2 class="title-xl">Methodes de Paiement <span class="text-green">Securisees</span></h2>
-    {% for pm in payments %}
-    <div class="card">
-      <div class="pay-badge" style="background:{{ pm.bg }};">{{ pm.code }}</div>
-      <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">{{ pm.name }}</h3>
-      <p style="color:var(--muted);font-size:13px;">{{ pm.sub }}</p>
-    </div>
-    {% endfor %}
+    {% for pm in payments %}<div class="card"><div class="pay-badge" style="background:{{ pm.bg }};">{{ pm.code }}</div><h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">{{ pm.name }}</h3><p style="color:var(--muted);font-size:13px;">{{ pm.sub }}</p></div>{% endfor %}
   </div>
-
   <div class="card" style="margin-top:24px;text-align:left;">
     <div style="text-align:center;margin-bottom:12px;"><div class="badge-pill">TEMOIGNAGES</div></div>
     <div style="color:#f59e0b;font-size:16px;font-weight:800;margin-bottom:8px;">★★★★★ <span style="color:var(--text);font-size:13px;">4.9/5</span></div>
     <p style="color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:14px;">"Les services sur Luka-Boost ont transforme ma visibilite en quelques jours. J'ai recharge avec M-Pesa en Francs Congolais et mes vues TikTok ont demarre immediatement !"</p>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <div style="width:40px;height:40px;border-radius:50%;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;">MC</div>
-      <div><div style="font-weight:800;font-size:14px;">Marie C.</div><div style="font-size:12px;color:#22c55e;font-weight:700;">Creatrice de contenu - Kinshasa</div></div>
-    </div>
+    <div style="display:flex;align-items:center;gap:10px;"><div style="width:40px;height:40px;border-radius:50%;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;">MC</div><div><div style="font-weight:800;font-size:14px;">Marie C.</div><div style="font-size:12px;color:#22c55e;font-weight:700;">Creatrice de contenu - Kinshasa</div></div></div>
   </div>
-
   <div class="card" style="margin-top:20px;">
     <div class="badge-pill">SUPPORT CLIENT</div>
     <h2 class="title-xl">Besoin <span class="text-green">d'Assistance ?</span></h2>
     <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Notre equipe est disponible 24h/24 et 7j/7 sur WhatsApp pour vos recharges Mobile Money RDC et commandes.</p>
     <a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" class="btn btn-green" style="border-radius:14px;">Contacter le Support →</a>
   </div>
-
   <div style="margin-top:28px;text-align:left;">
     <div style="text-align:center;margin-bottom:16px;"><div class="badge-pill">FAQ</div></div>
-    {% for f in faqs %}
-    <details class="card" style="padding:16px;">
-      <summary style="font-weight:800;font-size:14px;cursor:pointer;">{{ f.q }}</summary>
-      <p style="color:var(--muted);font-size:13px;margin-top:10px;line-height:1.5;">{{ f.a }}</p>
-    </details>
-    {% endfor %}
+    {% for f in faqs %}<details class="card" style="padding:16px;"><summary style="font-weight:800;font-size:14px;cursor:pointer;">{{ f.q }}</summary><p style="color:var(--muted);font-size:13px;margin-top:10px;line-height:1.5;">{{ f.a }}</p></details>{% endfor %}
   </div>
 </div>
-
 <footer class="footer-dark">
   <div class="container">
     <h3>{{ s.site_name }}<span class="text-green">.</span></h3>
@@ -341,18 +277,12 @@ HOME_HTML = """<!DOCTYPE html><html lang="fr"><head><title>{{ s.site_name }} - P
       <div><span style="color:#f59e0b;font-weight:800;margin-right:8px;">ADRESSE :</span> Congo Kinshasa (RDC)</div>
     </div>
     <h3>Liens Rapides</h3><div class="footer-line"></div>
-    <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;margin-bottom:22px;">
-      <a href="/">Accueil</a>
-      <a href="/services-public">Catalogue Services</a>
-      <a href="/register">Creer un compte</a>
-      <a href="/admin">Espace Administration</a>
-    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;margin-bottom:22px;"><a href="/">Accueil</a><a href="/services-public">Catalogue Services</a><a href="/register">Creer un compte</a><a href="/admin">Espace Administration</a></div>
     <p style="text-align:center;font-size:12px;color:#64748b;border-top:1px solid #1f2937;padding-top:18px;">Copyright 2026 © {{ s.site_name }}. Tous droits reserves.</p>
   </div>
 </footer>
 <a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" class="wa-float">""" + ICONS["wa"] + """</a>
 </body></html>"""
-
 REGISTER_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Inscription - {{ s.site_name }}</title>""" + BASE_CSS + """</head><body>
 <div class="topbar">
   <a href="/" class="brand"><div class="brand-logo">""" + ICONS["rocket"] + """</div><span>Luka-<span class="text-green">Boost</span></span></a>
@@ -369,6 +299,7 @@ REGISTER_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Inscription - {{ 
     <button type="submit" class="btn btn-grad">S'inscrire</button>
   </form>
 </div></body></html>"""
+
 DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site_name }}</title>""" + BASE_CSS + """</head><body>
 <div class="topbar dark-bar">
   <div style="display:flex;align-items:center;gap:12px;">
@@ -394,7 +325,6 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     <a href="/dashboard?tab=orders" class="drawer-link {{ 'active' if tab=='orders' else '' }}">Historique commandes</a>
     <a href="/dashboard?tab=funds" class="drawer-link {{ 'active' if tab=='funds' else '' }}">Ajouter des fonds</a>
     <a href="/dashboard?tab=services" class="drawer-link {{ 'active' if tab=='services' else '' }}">Tous les services</a>
-    <a href="/dashboard?tab=support" class="drawer-link {{ 'active' if tab=='support' else '' }}">Support Client</a>
     <a href="/logout" class="drawer-link" style="color:#f87171;margin-top:16px;">Deconnexion</a>
   </div>
 </div>
@@ -430,7 +360,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
     <div class="net-btn" onclick="filterPlat('YouTube', this)">""" + ICONS["yt"] + """<span>YouTube</span></div>
     <div class="net-btn" onclick="filterPlat('X', this)">""" + ICONS["x"] + """<span>Twitter X</span></div>
     <div class="net-btn" onclick="filterPlat('Telegram', this)">""" + ICONS["tg"] + """<span>Telegram</span></div>
-    <div class="net-btn" onclick="filterPlat('Spotify', this)">""" + ICONS["spotify"] + """<span>Spotify</span></div>
+    <div class="net-btn" onclick="filterPlat('WhatsApp', this)">""" + ICONS["wa"] + """<span>WhatsApp</span></div>
   </div>
 
   <div class="card">
@@ -451,9 +381,7 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
 
   {% elif tab == 'funds' %}
   <div class="card" style="background:#090d16;color:#fff;border-color:#1f2937;">
-    <div style="display:flex;gap:8px;margin-bottom:16px;">
-      <span style="background:#fff;color:#0f172a;padding:8px 14px;border-radius:10px;font-weight:800;font-size:13px;">Mobile Money RDC</span>
-    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;"><span style="background:#fff;color:#0f172a;padding:8px 14px;border-radius:10px;font-weight:800;font-size:13px;">Mobile Money RDC</span></div>
     <p style="font-size:12px;font-weight:800;margin-bottom:12px;letter-spacing:.4px;">PAIEMENT RDC & CARTE (M-PESA, ORANGE, AIRTEL, ILLICOCASH)</p>
     <div class="pay-grid">
       <div class="pay-card selected" onclick="selectPay('M-Pesa Vodacom RDC', '{{ s.mpesa_num }}', this)"><span class="pay-tag">RDC</span><div class="pay-badge" style="background:#ef4444;">M</div><div style="font-weight:800;font-size:14px;">M-Pesa</div><div style="font-size:11px;color:#64748b;">Vodacom RDC</div></div>
@@ -479,9 +407,6 @@ DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site
 
   {% elif tab == 'services' %}
   <div class="card"><h3 style="font-weight:800;margin-bottom:12px;">Tous les Services ({{ services|length }})</h3>{% for sv in services %}<div style="border-bottom:1px solid var(--border);padding:11px 0;font-size:13px;"><div style="font-weight:800;">#{{ sv.id }} [{{ sv.platform }}] {{ sv.name }}</div><div style="color:#22c55e;font-weight:700;margin-top:3px;">${{ "%.2f"|format(sv.rate) }} / 1000 ({{ "{:,.0f}".format(sv.rate * (s.usd_to_fc|float)) }} FC)</div></div>{% endfor %}</div>
-
-  {% elif tab == 'support' %}
-  <div class="card"><h3 style="font-weight:800;margin-bottom:12px;">Ouvrir un Ticket Support</h3><form method="POST" action="/ticket"><div class="input-group"><label>Sujet</label><div class="input-box"><input type="text" name="subject" required></div></div><div class="input-group"><label>Message</label><div class="input-box"><textarea name="message" rows="3" required></textarea></div></div><button type="submit" class="btn btn-green">Envoyer</button></form></div>
   {% endif %}
 </div>
 <a href="https://wa.me{{ s.whatsapp_num }}" target="_blank" class="wa-float">""" + ICONS["wa"] + """</a>
@@ -494,7 +419,6 @@ function selectPay(m,n,el){document.querySelectorAll('.pay-card').forEach(c=>c.c
 function calcDep(){const u=parseFloat(document.getElementById('depUsd').value||0);document.getElementById('depFcInfo').innerText='Equivalent a payer : '+Math.round(u*rateFc).toLocaleString()+' FC';}
 calcPrice();
 </script></body></html>"""
-
 ADMIN_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Admin - {{ s.site_name }}</title>""" + BASE_CSS + """</head><body style="background:#090d16;color:#fff;">
 <div class="container" style="padding-top:24px;">
   {% if not is_admin %}
@@ -681,17 +605,6 @@ def deposit():
     conn.commit()
     conn.close()
     return redirect("/dashboard?tab=funds&msg=Depot+enregistre")
-
-@app.route("/ticket", methods=["POST"])
-def ticket():
-    user = current_user()
-    if not user:
-        return redirect("/")
-    conn = get_db()
-    conn.execute("INSERT INTO tickets (user_id, subject, message, created_at) VALUES (?,?,?,?)", (user["id"], request.form["subject"], request.form["message"], datetime.now().strftime("%Y-%m-%d %H:%M")))
-    conn.commit()
-    conn.close()
-    return redirect("/dashboard?tab=support&msg=Ticket+envoye")
 
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
