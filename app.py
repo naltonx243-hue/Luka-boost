@@ -107,7 +107,6 @@ def init_db():
             (601, "X", "Twitter (X) - Abonnes", "X Followers ~ Haute Qualite", 3.10, 10, 50000, "20 minutes"),
             (701, "WhatsApp", "WhatsApp - Membres Chaine", "WhatsApp Channel Followers", 4.50, 10, 50000, "30 minutes"),
             (801, "Spotify", "Spotify - Ecoutes & Abonnes", "Spotify Plays Premium", 1.90, 100, 500000, "45 minutes"),
-            (901, "Snapchat", "Snapchat - Vues Spotlight", "Snapchat Vues Rapides", 2.10, 100, 200000, "20 minutes"),
         ]
         c.executemany("INSERT INTO services (api_service_id, platform, category, name, rate, min_qty, max_qty, avg_time) VALUES (?,?,?,?,?,?,?,?)", demo_services)
     conn.commit()
@@ -370,7 +369,6 @@ REGISTER_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Inscription - {{ 
     <button type="submit" class="btn btn-grad">S'inscrire</button>
   </form>
 </div></body></html>"""
-
 DASH_HTML = """<!DOCTYPE html><html lang="fr"><head><title>Dashboard - {{ s.site_name }}</title>""" + BASE_CSS + """</head><body>
 <div class="topbar dark-bar">
   <div style="display:flex;align-items:center;gap:12px;">
