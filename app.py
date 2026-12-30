@@ -1,571 +1,783 @@
-from flask import Flask, render_template_string, request, redirect, session, jsonify
-import sqlite3, requests, datetime
+import os
+import sqlite3
+import requests
+from datetime import datetime
+from functools import wraps
+from flask import Flask, request, session, redirect, url_for, render_template_string, flash, jsonify
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = "lukaboost_ultra_premium_secret_2026"
-ADMIN_USER = "admin"
-ADMIN_PASS = "admin123"
+app.secret_key = os.environ.get("SECRET_KEY", "lukaboost_ultra_secret_key_2026_rdc")
+DB_PATH = os.environ.get("DB_PATH", "lukaboost.db")
 
-LOGO_SVG = """<svg width="30" height="30" viewBox="0 0 100 100" fill="none"><rect width="100" height="100" rx="22" fill="#111318"/><path d="M25 20H42V65H78V80H25V20Z" fill="#fff"/><path d="M25 20H32V73H78V80H25V20Z" fill="#facc15"/><path d="M35 65C45 55 60 35 82 22C75 45 58 60 45 68L35 65Z" fill="#facc15"/><path d="M55 38L78 24L66 47L55 38Z" fill="#fff"/></svg>"""
+ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
+ADMIN_PASS = os.environ.get("ADMIN_PASS", "admin123")
 
-def db():
-    conn = sqlite3.connect('lukaboost.db')
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
+
 def init_db():
-    conn = db()
+    conn = get_db()
     c = conn.cursor()
-    c.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, email TEXT, password TEXT, balance REAL DEFAULT 0.0, api_key TEXT, created_at TEXT)')
-    c.execute('CREATE TABLE IF NOT EXISTS services (id INTEGER PRIMARY KEY AUTOINCREMENT, api_service_id INTEGER, category TEXT, name TEXT, rate_usd REAL, min_qty INTEGER, max_qty INTEGER, avg_time TEXT)')
-    c.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, service_name TEXT, link TEXT, quantity INTEGER, charge_usd REAL, api_order_id TEXT, status TEXT, created_at TEXT)')
-    c.execute('CREATE TABLE IF NOT EXISTS coupons (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, amount REAL, used_by TEXT DEFAULT "")')
-    c.execute('CREATE TABLE IF NOT EXISTS tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, subject TEXT, message TEXT, reply TEXT DEFAULT "", status TEXT DEFAULT "Ouvert")')
-    c.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)')
-    defaults = [
-        ('panel_name', 'Luka-Boost'), ('maintenance', 'Inactive'), ('taux_fc', '2850'),
-        ('api_url', 'https://josmanboost.com'), ('api_key', 'VOTRE_CLE_API_ICI'),
-        ('whatsapp', '+243000000000'), ('mpesa', '0810000000'), ('airtel', '0990000000'), ('orange', '0890000000'),
-        ('signup_page', 'Enabled'), ('ticket_sys', 'Enabled'), ('profit_margin', '35'),
-        ('top_text', 'Bienvenue sur Luka-Boost RDC - Boost Réseaux Sociaux 24h/24 via Mobile Money'),
-        ('header_code', ''), ('footer_code', '')
-    ]
-    for k, v in defaults:
-        c.execute("INSERT OR IGNORE INTO settings VALUES (?,?)", (k, v))
-    if c.execute("SELECT COUNT(*) FROM services").fetchone()[0] == 0:
-        samples = [
-            (43922, 'TikTok', 'TikTok Likes Haute Qualité [1K]', 1.02, 10, 1000000, '15 min'),
-            (43923, 'TikTok', 'TikTok Abonnés Réels & Actifs [1K]', 1.80, 100, 50000, '1 heure'),
-            (43924, 'TikTok', 'TikTok Vues Rapides [1K]', 0.25, 100, 5000000, '5 min'),
-            (10210, 'Facebook', 'Facebook Abonnés Page & Profil [1K]', 1.00, 100, 100000, '30 min'),
-            (10211, 'Facebook', 'Facebook Likes Publication [1K]', 0.80, 50, 50000, '20 min'),
-            (20510, 'Instagram', 'Instagram Followers HQ [1K]', 0.95, 50, 100000, '20 min'),
-            (30110, 'YouTube', 'YouTube Vues Monétisables [1K]', 1.40, 100, 500000, '2 heures'),
-            (40110, 'Telegram', 'Telegram Membres Canal [1K]', 1.15, 100, 100000, '15 min')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        balance REAL DEFAULT 0.0,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )''')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        api_service_id TEXT,
+        platform TEXT NOT NULL,
+        category TEXT NOT NULL,
+        name TEXT NOT NULL,
+        rate REAL NOT NULL,
+        min_qty INTEGER DEFAULT 10,
+        max_qty INTEGER DEFAULT 1000000,
+        avg_time TEXT DEFAULT 'Instantané - 15 min',
+        description TEXT DEFAULT 'Service haute qualité, démarrage rapide sans mot de passe.'
+    )''')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        service_id INTEGER NOT NULL,
+        service_name TEXT NOT NULL,
+        link TEXT NOT NULL,
+        quantity INTEGER NOT NULL,
+        charge REAL NOT NULL,
+        api_order_id TEXT,
+        status TEXT DEFAULT 'En cours',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )''')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS deposits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        method TEXT NOT NULL,
+        amount_usd REAL NOT NULL,
+        amount_fc REAL NOT NULL,
+        reference TEXT NOT NULL,
+        status TEXT DEFAULT 'En attente',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )''')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS tickets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        subject TEXT NOT NULL,
+        message TEXT NOT NULL,
+        reply TEXT DEFAULT '',
+        status TEXT DEFAULT 'Ouvert',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )''')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS coupons (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        bonus_percent REAL DEFAULT 10.0,
+        active INTEGER DEFAULT 1
+    )''')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    )''')
+
+    defaults = {
+        "site_name": "Luka-Boost",
+        "site_tagline": "AfricaBoost RDC",
+        "usd_to_fc": "2850",
+        "api_url": "https://example.com",
+        "api_key": "",
+        "profit_margin": "35",
+        "whatsapp_number": "+243824387288",
+        "support_email": "support@lukaboost.com",
+        "mpesa_num": "+243 81 000 0000 (Luka-Boost RDC)",
+        "orange_num": "+243 89 000 0000 (Luka-Boost RDC)",
+        "airtel_num": "+243 99 000 0000 (Luka-Boost RDC)",
+        "illicocash_num": "00012-0000000000-00 (Rawbank RDC)",
+        "usdt_address": "TYourTronTRC20WalletAddressHere2026",
+        "announcement": "Rejoignez notre canal WhatsApp officiel pour les promos flash RDC !"
+    }
+    for k, v in defaults.items():
+        c.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
+
+    c.execute("SELECT COUNT(*) FROM services")
+    if c.fetchone()[0] == 0:
+        sample_services = [
+            ("1001", "TikTok", "TikTok - Likes [ Profils HQ - Fonctionne ]", "43922 TikTok Likes ~ Haute Qualité [Instantané]", 0.45, 10, 1000000, "5 minutes"),
+            ("1002", "TikTok", "TikTok - Vues [ Ultra Rapide ]", "43925 TikTok Vues ~ Viral For You [100K/Jour]", 0.12, 100, 5000000, "2 minutes"),
+            ("1003", "TikTok", "TikTok - Abonnés [ Réels & Stables ]", "43930 TikTok Followers ~ Garantie 30 Jours", 1.85, 10, 500000, "15 minutes"),
+            ("2001", "Instagram", "Instagram - Abonnés [ HQ + Garantie ]", "10412 Instagram Followers ~ Profils Réels [Garantie 30j]", 1.20, 10, 500000, "10 minutes"),
+            ("2002", "Instagram", "Instagram - Likes & Vues Reels", "10418 Instagram Likes ~ Démarrage Instantané", 0.35, 10, 200000, "3 minutes"),
+            ("3001", "Facebook", "Facebook - Followers Page & Profil", "20510 Facebook Page Likes + Followers [Monétisation]", 1.60, 50, 500000, "20 minutes"),
+            ("3002", "Facebook", "Facebook - Likes Post & Vues Vidéo", "20515 Facebook Post Likes ~ Rapide", 0.55, 20, 100000, "8 minutes"),
+            ("4001", "YouTube", "YouTube - Vues Haute Rétention", "30102 YouTube Vues ~ Monétisable & Stable", 1.90, 100, 1000000, "30 minutes"),
+            ("4002", "YouTube", "YouTube - Abonnés Chaîne", "30108 YouTube Abonnés ~ Sans Perte", 4.50, 50, 100000, "1 heure"),
+            ("5001", "Telegram", "Telegram - Membres Canal & Groupe", "50201 Telegram Membres ~ Sans Chute", 1.10, 50, 500000, "6 minutes"),
+            ("6001", "Twitter", "Twitter (X) - Abonnés & Likes", "60301 X (Twitter) Followers HQ", 2.10, 20, 200000, "15 minutes"),
+            ("7001", "WhatsApp", "WhatsApp - Abonnés Chaîne Officielle", "70401 WhatsApp Channel Followers ~ Afrique & Monde", 3.20, 20, 100000, "12 minutes"),
+            ("8001", "Spotify", "Spotify - Écoutes & Abonnés Artiste", "80501 Spotify Plays Premium", 1.40, 100, 1000000, "25 minutes"),
         ]
-        c.executemany("INSERT INTO services (api_service_id,category,name,rate_usd,min_qty,max_qty,avg_time) VALUES (?,?,?,?,?,?,?)", samples)
+        c.executemany(
+            "INSERT INTO services (api_service_id, platform, category, name, rate, min_qty, max_qty, avg_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            sample_services
+        )
+
     conn.commit()
     conn.close()
+
 
 init_db()
 
-def cfg(k):
-    conn = db()
-    r = conn.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone()
+
+def get_settings():
+    conn = get_db()
+    rows = conn.execute("SELECT key, value FROM settings").fetchall()
     conn.close()
-    return r['value'] if r else ""
+    return {r["key"]: r["value"] for r in rows}
 
-CLIENT_HTML = """<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ pname }} - Fournisseur SMM Panel Fiable & Ultra-Rapide</title>
-<link href="https://googleapis.com" rel="stylesheet">
-<style>
-:root{--bg:#f1f5f9;--card:#fff;--txt:#0f172a;--mut:#64748b;--inp:#f8fafc;--brd:#e2e8f0;--yel:#facc15;--grn:#10b981;--org:#f59e0b}
-body.dark{--bg:#0b0f19;--card:#131a2a;--txt:#f8fafc;--mut:#94a3b8;--inp:#1e293b;--brd:#334155}
-*{box-sizing:border-box;font-family:'Plus Jakarta Sans',sans-serif}
-body{margin:0;background:var(--bg);color:var(--txt);padding-bottom:85px;transition:.2s}
-.top{background:#111318;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,.2)}
-.brand{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-weight:800;font-size:18px}.brand span{color:var(--yel)}
-.side{position:fixed;top:0;left:-290px;width:275px;height:100%;background:#111318;color:#fff;z-index:999;transition:.3s;padding:18px;overflow-y:auto;box-shadow:5px 0 25px rgba(0,0,0,.7)}
-.side.open{left:0}
-.nav{display:flex;align-items:center;gap:10px;color:#cbd5e1;text-decoration:none;padding:12px 14px;border-radius:12px;margin-bottom:6px;font-weight:600;font-size:14px}
-.nav.act,.nav:hover{background:linear-gradient(90deg,#f59e0b,#10b981);color:#fff}
-.box{max-width:540px;margin:16px auto;padding:0 15px}
-.card{background:var(--card);border-radius:18px;padding:20px;margin-bottom:16px;border:1px solid var(--brd);box-shadow:0 4px 16px rgba(0,0,0,.03)}
-.pill{display:inline-block;background:#d1fae5;color:#065f46;padding:5px 12px;border-radius:20px;font-size:11px;font-weight:800;margin-bottom:10px}
-h1{font-size:25px;font-weight:800;line-height:1.25;margin:0 0 10px}
-h1 span{background:linear-gradient(90deg,#f59e0b,#10b981);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.btn{display:block;width:100%;padding:14px;border-radius:12px;border:none;font-weight:800;font-size:15px;text-align:center;text-decoration:none;cursor:pointer;margin-bottom:10px}
-.bg-y{background:var(--yel);color:#111}.bg-d{background:#111318;color:#fff}.bg-g{background:var(--grn);color:#fff}.bg-o{background:linear-gradient(90deg,#f59e0b,#10b981);color:#fff}
-label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
-input,select,textarea{width:100%;padding:12px 14px;border-radius:11px;border:1px solid var(--brd);background:var(--inp);color:var(--txt);font-size:14px;margin-bottom:13px;outline:none}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.stat{background:var(--card);padding:14px;border-radius:14px;border:1px solid var(--brd)}
-.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
-.sbtn{background:var(--card);border:1px solid var(--brd);color:var(--txt);padding:10px 4px;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer;text-align:center}
-.sbtn.on,.sbtn:hover{background:#111318;color:#facc15;border-color:#facc15}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);padding:6px;border-radius:13px;margin-bottom:14px;border:1px solid var(--brd)}
-.tab{padding:10px;border-radius:9px;text-align:center;font-weight:700;font-size:13px;text-decoration:none;color:var(--mut)}
-.tab.act{background:linear-gradient(90deg,#f59e0b,#10b981);color:#fff}
-.pay{background:#fff;color:#111;border:1px solid #e2e8f0;border-radius:14px;padding:15px;text-align:center;text-decoration:none;display:block;position:relative}
-.tag{position:absolute;top:7px;right:7px;background:#dbeafe;color:#1e40af;font-size:9px;font-weight:800;padding:2px 6px;border-radius:5px}
-.plogo{width:42px;height:42px;border-radius:11px;margin:4px auto 8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:11px}
-.wa{position:fixed;bottom:18px;right:18px;width:54px;height:54px;background:#25d366;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;text-decoration:none;box-shadow:0 5px 18px rgba(37,211,102,.4);z-index:90}
-table{width:100%;border-collapse:collapse;font-size:12px}th{color:var(--mut);font-size:10px;text-transform:uppercase}th,td{padding:9px 5px;border-bottom:1px solid var(--brd);text-align:left}
-.alert{background:#fef3c7;color:#92400e;padding:11px;border-radius:10px;margin-bottom:12px;font-size:13px;font-weight:700;border-left:4px solid #f59e0b}
-</style>{{ hcode|safe }}</head><body>
 
-<div class="top">
-    <div style="display:flex;align-items:center;gap:10px">
-        <button onclick="document.getElementById('s').classList.toggle('open')" style="background:none;border:none;color:#fff;font-size:24px;cursor:pointer">☰</button>
-        <a href="/" class="brand">{{ logo|safe }} <div>Luka<span>-Boost</span></div></a>
+def login_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if "user_id" not in session:
+            return redirect(url_for("home") + "#login-box")
+        return f(*args, **kwargs)
+    return decorated
+
+
+def admin_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not session.get("is_admin"):
+            return redirect(url_for("admin_login"))
+        return f(*args, **kwargs)
+    return decorated
+
+
+BASE_HEAD = """
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ settings.site_name }} — Panel SMM #1 en RDC</title>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="https://cloudflare.com">
+  <style>
+    :root {
+      --bg-page: #f4f7f5;
+      --bg-card: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --green: #4ade80;
+      --green-dark: #22c55e;
+      --green-soft: #dcfce7;
+      --orange: #f59e0b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg-page); color: var(--text-main); line-height: 1.5; }
+    a { text-decoration: none; color: inherit; }
+
+    /* Brand Logo SVG + Text */
+    .brand-logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.35rem; }
+    .brand-icon { width: 38px; height: 38px; border-radius: 50%; background: #0f172a; display: flex; align-items: center; justify-content: center; border: 2px solid #f59e0b; color: #facc15; font-size: 1.1rem; }
+    .brand-sub { display: block; font-size: 0.65rem; font-weight: 700; color: #f59e0b; letter-spacing: 0.5px; margin-top: -4px; text-align: right; }
+
+    /* Top Navbar Public */
+    .pub-nav { position: sticky; top: 0; z-index: 90; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .nav-actions { display: flex; gap: 10px; align-items: center; }
+    .btn-pill { padding: 12px 26px; border-radius: 999px; font-weight: 700; font-size: 0.95rem; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+    .btn-green { background: var(--green); color: #ffffff; box-shadow: 0 8px 20px rgba(74, 222, 128, 0.35); }
+    .btn-green:hover { background: var(--green-dark); transform: translateY(-1px); }
+    .btn-dark { background: #0f172a; color: #ffffff; }
+    .btn-dark:hover { background: #1e293b; }
+
+    /* Sections */
+    .container { max-width: 680px; margin: 0 auto; padding: 0 18px; }
+    .section { padding: 48px 0; text-align: center; }
+    .badge-pill { display: inline-flex; align-items: center; gap: 8px; background: #ffffff; border: 1.5px solid #bbf7d0; padding: 7px 18px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.6px; color: #0f172a; margin-bottom: 18px; text-transform: uppercase; }
+    .badge-pill i { color: var(--green-dark); font-size: 0.95rem; }
+    h1.hero-title { font-size: 2.15rem; font-weight: 800; line-height: 1.2; margin-bottom: 16px; }
+    h2.sec-title { font-size: 1.9rem; font-weight: 800; line-height: 1.2; margin-bottom: 14px; }
+    .text-green { color: var(--green-dark); }
+    .lead-text { color: var(--text-muted); font-size: 0.98rem; margin-bottom: 24px; }
+
+    .hero-checks { list-style: none; text-align: left; max-width: 380px; margin: 0 auto 28px; display: flex; flex-direction: column; gap: 12px; font-weight: 700; font-size: 0.92rem; }
+    .hero-checks li { display: flex; align-items: center; gap: 10px; }
+
+    /* Cards */
+    .card { background: #ffffff; border-radius: 22px; padding: 28px 22px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04); border: 1px solid var(--border); margin-bottom: 18px; transition: 0.2s; }
+    .card:hover { border-color: var(--green); }
+    .card-soft-green { background: #f0fdf4; border-color: #bbf7d0; }
+    .card-soft-amber { background: #fffbeb; border-color: #fde68a; }
+
+    /* Inputs */
+    .input-group { position: relative; margin-bottom: 14px; text-align: left; }
+    .input-field { width: 100%; padding: 15px 16px 15px 44px; border-radius: 14px; border: 1px solid var(--border); background: #f1f5f9; font-size: 0.95rem; color: var(--text-main); outline: none; }
+    .input-field:focus { border-color: var(--green-dark); background: #ffffff; }
+    .input-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #64748b; }
+
+    /* Stats */
+    .stat-num { font-size: 2.3rem; font-weight: 800; color: #0f172a; }
+    .stat-num.amber { color: #f59e0b; }
+    .stat-label { font-size: 0.78rem; font-weight: 800; letter-spacing: 1px; color: var(--text-muted); margin-top: 4px; text-transform: uppercase; }
+
+    /* Step Boxes */
+    .step-badge { width: 58px; height: 58px; border-radius: 16px; background: #0f172a; color: #ffffff; font-size: 1.4rem; font-weight: 800; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; transform: rotate(-4deg); }
+    .step-badge.green { background: var(--green-dark); transform: rotate(0deg); }
+
+    /* Icon Boxes */
+    .icon-sq { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 1.4rem; }
+
+    /* Flags */
+    .flag-box { font-size: 2.8rem; margin-bottom: 10px; line-height: 1; }
+
+    /* Payment Logos Grid */
+    .pay-badge-box { display: inline-flex; align-items: center; justify-content: center; padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 1rem; margin-bottom: 12px; }
+
+    /* FAQ Accordion */
+    .faq-item { background: #ffffff; border-radius: 16px; border: 1px solid var(--border); margin-bottom: 12px; text-align: left; overflow: hidden; }
+    .faq-q { padding: 18px 20px; font-weight: 700; font-size: 0.98rem; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .faq-a { padding: 0 20px 18px; color: var(--text-muted); font-size: 0.9rem; display: none; }
+    .faq-item.open .faq-a { display: block; }
+
+    /* Dark Footer */
+    .dark-footer { background: #0b0f17; color: #f8fafc; padding: 50px 20px 30px; text-align: center; margin-top: 30px; }
+    .footer-contact { display: flex; flex-direction: column; gap: 14px; max-width: 340px; margin: 24px auto; text-align: left; }
+    .footer-contact-row { display: flex; align-items: center; gap: 14px; font-size: 0.92rem; color: #cbd5e1; }
+    .footer-ico { width: 38px; height: 38px; border-radius: 10px; background: #1e293b; color: #f59e0b; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .social-row { display: flex; justify-content: center; gap: 12px; margin: 24px 0; }
+    .social-btn { width: 44px; height: 44px; border-radius: 12px; background: #1e293b; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+    .footer-links h4 { font-size: 1.15rem; font-weight: 800; margin: 26px 0 12px; position: relative; display: inline-block; }
+    .footer-links h4::after { content: ''; display: block; width: 36px; height: 3px; background: var(--green-dark); margin: 6px auto 0; border-radius: 2px; }
+    .footer-links ul { list-style: none; display: flex; flex-direction: column; gap: 10px; color: #94a3b8; font-size: 0.92rem; }
+
+    /* Floating WhatsApp */
+    .wa-float { position: fixed; bottom: 20px; right: 18px; z-index: 999; width: 56px; height: 56px; border-radius: 50%; background: #22c55e; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; box-shadow: 0 8px 25px rgba(34, 197, 94, 0.45); }
+
+    /* Flash alerts */
+    .alert { padding: 14px 18px; border-radius: 14px; margin: 14px auto; max-width: 640px; font-weight: 600; font-size: 0.9rem; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .alert.error { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  </style>
+</head>
+<body>
+"""
+
+HOME_TEMPLATE = BASE_HEAD + """
+<nav class="pub-nav">
+  <a href="/" class="brand-logo">
+    <div class="brand-icon"><i class="fa-solid fa-rocket"></i></div>
+    <div>
+      <span>{{ settings.site_name }}</span>
+      <span class="brand-sub">{{ settings.site_tagline }}</span>
     </div>
-    <div style="display:flex;align-items:center;gap:8px">
-        <button onclick="document.body.classList.toggle('dark');localStorage.setItem('dk',document.body.classList.contains('dark'))" style="background:#222;border:none;color:#fff;padding:6px 10px;border-radius:15px">🌙</button>
-        {% if session.get('user') %}<span style="background:#10b981;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:800">${{ "%.2f"|format(bal) }}</span>{% endif %}
+  </a>
+  <div class="nav-actions">
+    <a href="/register" class="btn-pill btn-green" style="padding: 9px 18px; font-size: 0.85rem;">S'inscrire</a>
+  </div>
+</nav>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="container">
+      {% for cat, msg in messages %}
+        <div class="alert {{ 'error' if cat == 'error' else '' }}">{{ msg }}</div>
+      {% endfor %}
     </div>
+  {% endif %}
+{% endwith %}
+
+<div class="container">
+  <!-- HERO SECTION -->
+  <section class="section" style="padding-bottom: 24px;">
+    <div class="badge-pill"><i class="fa-solid fa-shield-halved"></i> PANEL SÉCURISÉ ET FIABLE</div>
+    <h1 class="hero-title">Fournisseur SMM Panel <span class="text-green">Fiable & Ultra-Rapide</span></h1>
+    <p class="lead-text">
+      {{ settings.site_name }} est la solution professionnelle idéale en RDC et en Afrique pour propulser votre présence sur les réseaux sociaux. Paiement Mobile Money RDC (M-Pesa, Airtel, Orange, Illicocash) et tarification en USD $ et FC.
+    </p>
+    <ul class="hero-checks">
+      <li><i class="fa-solid fa-circle-check text-green"></i> Services Premium et Actifs</li>
+      <li><i class="fa-solid fa-tag" style="color:#f59e0b;"></i> Des tarifs exceptionnels dès 0.12$/K</li>
+      <li><i class="fa-solid fa-bolt" style="color:#eab308;"></i> Démarrage Automatique et Instantané</li>
+    </ul>
+    <div style="display:flex; flex-direction:column; gap:12px; max-width:300px; margin:0 auto;">
+      <a href="/register" class="btn-pill btn-green">Créer un Compte</a>
+      <a href="#plateformes" class="btn-pill btn-dark">Voir Nos Services</a>
+    </div>
+  </section>
+
+  <!-- ESPACE CLIENT LOGIN CARD -->
+  <section id="login-box" style="padding: 16px 0 36px;">
+    <div class="card">
+      <h2 style="text-align:center; font-size:1.65rem; font-weight:800; margin-bottom:6px;">Espace Client</h2>
+      <p style="text-align:center; color:var(--text-muted); font-size:0.9rem; margin-bottom:22px;">Connectez-vous à votre tableau de bord</p>
+      <form method="POST" action="/login">
+        <div class="input-group">
+          <i class="fa-solid fa-user input-icon"></i>
+          <input type="text" name="username" class="input-field" placeholder="Nom d'utilisateur ou E-mail" required>
+        </div>
+        <div class="input-group">
+          <i class="fa-solid fa-lock input-icon"></i>
+          <input type="password" name="password" id="loginPass" class="input-field" placeholder="Mot de passe" required>
+          <i class="fa-solid fa-eye" onclick="togglePass()" style="position:absolute; right:16px; top:50%; transform:translateY(-50%); color:#64748b; cursor:pointer;"></i>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; margin: 14px 0 20px;">
+          <label style="display:flex; align-items:center; gap:8px; font-weight:600;">
+            <input type="checkbox" checked style="accent-color:#22c55e; width:16px; height:16px;"> Se souvenir de moi
+          </label>
+          <a href="https://wa.me{{ settings.whatsapp_number|replace('+','') }}" class="text-green" style="font-weight:700;">Mot de passe oublié ?</a>
+        </div>
+        <button type="submit" class="btn-pill btn-green" style="width:100%; border-radius:14px; padding:15px;">Se Connecter</button>
+      </form>
+      <p style="text-align:center; margin-top:18px; font-size:0.9rem; color:var(--text-muted);">
+        Pas encore de compte ? <a href="/register" style="color:#0f172a; font-weight:800;">S'inscrire</a>
+      </p>
+    </div>
+  </section>
+
+  <!-- NOTRE CROISSANCE -->
+  <section class="section">
+    <div class="badge-pill"><i class="fa-solid fa-chart-line"></i> NOTRE CROISSANCE</div>
+    <h2 class="sec-title">Une Évolution <span class="text-green">Constante</span></h2>
+    <p class="lead-text">Des milliers de créateurs et d'entreprises nous font confiance pour dynamiser leur présence en ligne de manière efficace et sécurisée.</p>
+    <div class="card">
+      <div class="stat-num">25,400+</div>
+      <div class="stat-label">UTILISATEURS ACTIFS</div>
+    </div>
+    <div class="card">
+      <div class="stat-num amber">4,850+</div>
+      <div class="stat-label">SERVICES ACTIFS</div>
+    </div>
+    <div class="card">
+      <div class="stat-num">1,524,300+</div>
+      <div class="stat-label">COMMANDES TRAITÉES</div>
+    </div>
+  </section>
+
+  <!-- RÉSEAUX SOCIAUX -->
+  <section id="plateformes" class="section">
+    <div class="badge-pill"><i class="fa-solid fa-layer-group"></i> RÉSEAUX SOCIAUX</div>
+    <h2 class="sec-title">Solutions Pour <span class="text-green">Toutes Les Plateformes</span></h2>
+    <p class="lead-text">Nous fournissons des services complets pour booster votre influence sur les réseaux les plus populaires du marché.</p>
+
+    <div class="card card-soft-green">
+      <div class="icon-sq" style="background:#fce7f3; color:#e11d48;"><i class="fa-brands fa-instagram"></i></div>
+      <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:8px;">Croissance Instagram</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Augmentez votre nombre d'abonnés, générez plus de likes et boostez les vues de vos Reels pour améliorer votre preuve sociale.</p>
+    </div>
+    <div class="card card-soft-amber">
+      <div class="icon-sq" style="background:#dbeafe; color:#2563eb;"><i class="fa-brands fa-facebook-f"></i></div>
+      <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:8px;">Engagement Facebook</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Développez votre page professionnelle. Obtenez des abonnés réels, des likes et des vues pour atteindre les critères de monétisation.</p>
+    </div>
+    <div class="card">
+      <div class="icon-sq" style="background:#fee2e2; color:#dc2626;"><i class="fa-brands fa-youtube"></i></div>
+      <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:8px;">Autorité YouTube</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Faites décoller votre chaîne avec de vrais abonnés et des vues à haute rétention. Atteignez rapidement la monétisation YouTube.</p>
+    </div>
+    <div class="card card-soft-amber">
+      <div class="icon-sq" style="background:#e2e8f0; color:#0f172a;"><i class="fa-brands fa-tiktok"></i></div>
+      <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:8px;">Viralité TikTok</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Dominez l'algorithme For You (Pour Toi). Propulsez vos vidéos avec des milliers de vues, likes, partages et abonnés actifs.</p>
+    </div>
+    <div class="card">
+      <div class="icon-sq" style="background:#e0f2fe; color:#0284c7;"><i class="fa-brands fa-twitter"></i></div>
+      <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:8px;">Influence Twitter (X)</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Faites entendre votre voix sur X. Achetez des retweets, des likes et des abonnés pour donner plus de poids à votre marque.</p>
+    </div>
+    <div class="card card-soft-green">
+      <div class="icon-sq" style="background:#dcfce7; color:#16a34a;"><i class="fa-brands fa-whatsapp"></i></div>
+      <h3 style="font-size:1.3rem; font-weight:800; margin-bottom:8px;">Marketing WhatsApp</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Optimisez vos chaînes et groupes WhatsApp. Attirez plus de membres réels pour diffuser vos offres commerciales directement.</p>
+    </div>
+  </section>
+
+  <!-- COMMENT ÇA MARCHE -->
+  <section class="section">
+    <div class="badge-pill"><i class="fa-solid fa-shoe-prints"></i> PROCESSUS SIMPLE</div>
+    <h2 class="sec-title">Comment Ça <span class="text-green">Marche</span></h2>
+    <p class="lead-text">Notre processus de commande est entièrement rationalisé pour vous faire gagner du temps. Suivez ces 4 étapes simples.</p>
+
+    <div class="card" style="border-color:#86efac;">
+      <div class="step-badge">1</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">Inscription Rapide</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Créez votre compte gratuitement en une seconde. Notre tableau de bord est hautement sécurisé et facile à naviguer.</p>
+    </div>
+    <div class="card">
+      <div class="step-badge">2</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">Recharge de Solde</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Déposez facilement via M-Pesa, Orange Money, Airtel Money, Illicocash ou Crypto en USD $ ou Francs Congolais (FC).</p>
+    </div>
+    <div class="card">
+      <div class="step-badge">3</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">Passer une Commande</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Choisissez parmi notre large gamme de services SMM, collez le lien de votre publication et confirmez en un clic.</p>
+    </div>
+    <div class="card card-soft-green">
+      <div class="step-badge green">4</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">Résultats Immédiats</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Profitez de services SMM de qualité supérieure livrés à temps. Regardez votre engagement augmenter instantanément.</p>
+    </div>
+  </section>
+
+  <!-- NOS ATOUTS -->
+  <section class="section">
+    <div class="badge-pill"><i class="fa-solid fa-star"></i> NOS ATOUTS</div>
+    <h2 class="sec-title">Pourquoi Choisir <span class="text-green">Notre Panel ?</span></h2>
+    <div class="card">
+      <div class="icon-sq" style="background:#dcfce7; color:#16a34a;"><i class="fa-solid fa-shield"></i></div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">Sans Mot de Passe</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Aucun membre de notre personnel ne demande votre mot de passe. Seul votre lien public est nécessaire.</p>
+    </div>
+    <div class="card card-soft-amber">
+      <div class="icon-sq" style="background:#fef3c7; color:#d97706;"><i class="fa-solid fa-code"></i></div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">API Performante</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Prise en charge API complète pour les revendeurs souhaitant automatiser leurs commandes.</p>
+    </div>
+    <div class="card">
+      <div class="icon-sq" style="background:#dcfce7; color:#16a34a;"><i class="fa-solid fa-headset"></i></div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">Support 24/7</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Notre équipe basée à Kinshasa est toujours disponible sur WhatsApp et par ticket pour vous assister.</p>
+    </div>
+    <div class="card">
+      <div class="icon-sq" style="background:#fef3c7; color:#d97706;"><i class="fa-solid fa-truck-fast"></i></div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">Livraison Express</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Votre commande commence à être traitée en quelques secondes par notre système automatisé.</p>
+    </div>
+  </section>
+
+  <!-- SERVICES GÉOLOCALISÉS -->
+  <section class="section">
+    <div class="badge-pill"><i class="fa-solid fa-location-dot"></i> SERVICES GÉOLOCALISÉS</div>
+    <h2 class="sec-title">Développez Votre <span class="text-green">Portée Mondiale</span></h2>
+    <p class="lead-text">Nous fournissons un engagement ciblé d'utilisateurs réels à travers l'Afrique francophone et au-delà.</p>
+
+    <div class="card" style="border-color:#22c55e;">
+      <div class="flag-box">🇨🇩</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">SMM Panel RD Congo</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Influence massive, vues et followers ciblés pour une visibilité rapide et constante en République Démocratique du Congo.</p>
+    </div>
+    <div class="card">
+      <div class="flag-box">🇸🇳</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">SMM Panel Sénégal</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Engagement réel et croissance rapide pour dominer le marché numérique sénégalais.</p>
+    </div>
+    <div class="card">
+      <div class="flag-box">🇨🇮</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">SMM Panel Côte d'Ivoire</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Ciblage précis pour influencer la communauté ivoirienne. Parfait pour les e-commerçants locaux.</p>
+    </div>
+    <div class="card">
+      <div class="flag-box">🇨🇲</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">SMM Panel Cameroun</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Augmentez votre portée et votre autorité auprès du public camerounais avec nos services garantis.</p>
+    </div>
+    <div class="card">
+      <div class="flag-box">🇫🇷</div>
+      <h3 style="font-size:1.25rem; font-weight:800; margin-bottom:8px;">SMM Panel France</h3>
+      <p style="color:var(--text-muted); font-size:0.92rem;">Touchez le marché européen francophone avec des services 100% organiques, ciblés et sécurisés.</p>
+    </div>
+  </section>
+
+  <!-- MÉTHODES DE PAIEMENT -->
+  <section class="section">
+    <div class="badge-pill"><i class="fa-solid fa-credit-card"></i> PAIEMENT FLEXIBLE</div>
+    <h2 class="sec-title">Méthodes de Paiement <span class="text-green">Sécurisées</span></h2>
+    <p class="lead-text">Rechargez votre portefeuille en USD $ ou Francs Congolais (FC) via nos passerelles locales et internationales.</p>
+
+    <div class="card card-soft-amber">
+      <div class="pay-badge-box" style="background:#e60000; color:#fff;">vodacom M-Pesa</div>
+      <h3 style="font-size:1.2rem; font-weight:800;">M-Pesa RDC</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem;">Transfert mobile instantané</p>
+    </div>
+    <div class="card">
+      <div class="pay-badge-box" style="background:#000000; color:#ff7900;">Orange Money</div>
+      <h3 style="font-size:1.2rem; font-weight:800;">Orange Money RDC</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem;">Paiement simple et local</p>
+    </div>
+    <div class="card card-soft-amber">
+      <div class="pay-badge-box" style="background:#ed1c24; color:#fff;">airtel money</div>
+      <h3 style="font-size:1.2rem; font-weight:800;">Airtel Money RDC</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem;">Recharge directe par mobile</p>
+    </div>
+    <div class="card">
+      <div class="pay-badge-box" style="background:#1d4ed8; color:#fff;">Illicocash Rawbank</div>
+      <h3 style="font-size:1.2rem; font-weight:800;">Illicocash RDC</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem;">Paiement mobile Rawbank RDC</p>
+    </div>
+    <div class="card">
+      <div class="pay-badge-box" style="background:#0f172a; color:#facc15;"><i class="fa-brands fa-bitcoin"></i> USDT / Crypto</div>
+      <h3 style="font-size:1.2rem; font-weight:800;">Cryptomonnaie</h3>
+      <p style="color:var(--text-muted); font-size:0.9rem;">Transaction 100% sécurisée</p>
+    </div>
+  </section>
+
+  <!-- TÉMOIGNAGES -->
+  <section class="section">
+    <div class="badge-pill"><i class="fa-solid fa-comments"></i> AVIS UTILISATEURS</div>
+    <h2 class="sec-title">Témoignages</h2>
+    <p class="lead-text">Noté <strong>4.8/5</strong> par de nombreux clients satisfaits en RDC et à travers le monde.</p>
+    <div class="card">
+      <div style="width:54px; height:54px; border-radius:50%; background:#dcfce7; color:#16a34a; font-weight:800; font-size:1.2rem; display:flex; align-items:center; justify-content:center; margin:0 auto 10px;">MC</div>
+      <h4 style="font-weight:800;">Marie C. — Kinshasa</h4>
+      <div style="color:#f59e0b; margin:4px 0 12px;">★★★★★</div>
+      <p style="font-weight:700; margin-bottom:8px;">Excellent service client.</p>
+      <p style="color:var(--text-muted); font-size:0.9rem; font-style:italic;">"La portée de mon entreprise sur les réseaux a considérablement augmenté depuis que j'utilise {{ settings.site_name }}. Recharge M-Pesa super rapide !"</p>
+    </div>
+  </section>
+
+  <!-- SUPPORT CARD -->
+  <section style="padding: 10px 0 30px;">
+    <div class="card" style="text-align:center;">
+      <div class="badge-pill"><i class="fa-solid fa-headset"></i> SUPPORT CLIENT</div>
+      <h2 class="sec-title">Besoin d'<span class="text-green">Assistance ?</span></h2>
+      <p class="lead-text">Contactez notre équipe de support amicale et experte, disponible 24h/24 et 7j/7 pour vous assister !</p>
+      <a href="https://wa.me{{ settings.whatsapp_number|replace('+','') }}" class="btn-pill btn-green" style="border-radius:14px; padding:15px 28px;">Contacter le Support →</a>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="section">
+    <div class="badge-pill"><i class="fa-solid fa-circle-question"></i> FAQ</div>
+    <h2 class="sec-title">Questions <span class="text-green">Fréquentes</span></h2>
+    <div class="faq-item open" onclick="this.classList.toggle('open')">
+      <div class="faq-q">Les entreprises peuvent-elles utiliser ces services ? <i class="fa-solid fa-chevron-down"></i></div>
+      <div class="faq-a">Oui ! Nos services sont idéaux pour les marques, artistes, créateurs de contenu et PME souhaitant renforcer leur crédibilité.</div>
+    </div>
+    <div class="faq-item" onclick="this.classList.toggle('open')">
+      <div class="faq-q">Quelles plateformes sont prises en charge ? <i class="fa-solid fa-chevron-down"></i></div>
+      <div class="faq-a">TikTok, Instagram, Facebook, YouTube, Telegram, X (Twitter), WhatsApp, Spotify et bien d'autres.</div>
+    </div>
+    <div class="faq-item" onclick="this.classList.toggle('open')">
+      <div class="faq-q">Comment puis-je payer depuis la RDC ? <i class="fa-solid fa-chevron-down"></i></div>
+      <div class="faq-a">Vous pouvez recharger directement via M-Pesa, Orange Money, Airtel Money, Illicocash (en USD $ ou Francs Congolais FC) ou par USDT.</div>
+    </div>
+    <div class="faq-item" onclick="this.classList.toggle('open')">
+      <div class="faq-q">Que faire si ma commande est bloquée ? <i class="fa-solid fa-chevron-down"></i></div>
+      <div class="faq-a">Ouvrez simplement un ticket dans votre tableau de bord ou écrivez-nous sur WhatsApp avec le numéro de commande.</div>
+    </div>
+  </section>
 </div>
 
-<div class="side" id="s">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-        <a href="/" class="brand">{{ logo|safe }} <div>Luka<span>-Boost</span></div></a>
-        <button onclick="document.getElementById('s').classList.remove('open')" style="background:#ef4444;color:#fff;border:none;border-radius:50%;width:30px;height:30px">✕</button>
+<!-- DARK FOOTER -->
+<footer class="dark-footer">
+  <div class="container">
+    <h2 style="font-size:1.85rem; font-weight:800;">{{ settings.site_name }}<span class="text-green">.</span></h2>
+    <p style="color:#94a3b8; font-size:0.9rem; margin-top:10px;">Le Panel SMM le plus rapide, abordable et fiable en RDC. Boostez vos réseaux sociaux avec un système 100% automatisé.</p>
+
+    <div class="footer-contact">
+      <div class="footer-contact-row"><div class="footer-ico"><i class="fa-solid fa-envelope"></i></div><span>{{ settings.support_email }}</span></div>
+      <div class="footer-contact-row"><div class="footer-ico"><i class="fa-solid fa-phone"></i></div><span>{{ settings.whatsapp_number }}</span></div>
+      <div class="footer-contact-row"><div class="footer-ico"><i class="fa-solid fa-location-dot"></i></div><span>Congo Kinshasa (RDC)</span></div>
     </div>
-    {% if session.get('user') %}
-        <div style="background:#1e293b;padding:14px;border-radius:14px;margin-bottom:16px">
-            <div style="font-weight:800;font-size:15px;margin-bottom:6px">👤 {{ session['user'] }}</div>
-            <div style="background:linear-gradient(90deg,#f59e0b,#10b981);padding:6px 10px;border-radius:8px;font-weight:800;font-size:13px">$ {{ "%.2f"|format(bal) }} ({{ (bal*taux)|int }} FC)</div>
-        </div>
-        <a href="/" class="nav act">🛒 Nouvelle commande</a>
-        <a href="/funds" class="nav">💳 Ajouter des fonds & Coupon</a>
-        <a href="/orders" class="nav">📦 Historique commandes</a>
-        <a href="/services" class="nav">📋 Catalogue & Tarifs</a>
-        {% if tsys=='Enabled' %}<a href="/tickets" class="nav">🎫 Support & Tickets</a>{% endif %}
-        <a href="/api-docs" class="nav">🔌 API Revendeur</a>
-        <a href="/logout" class="nav" style="color:#f87171">🚪 Déconnexion</a>
-    {% else %}
-        <a href="/" class="nav act">🏠 Accueil & Connexion</a>
-        <a href="/register" class="nav">✨ Créer un compte</a>
-        <a href="/services" class="nav">📋 Nos services & Tarifs</a>
-        <a href="/admin" class="nav">🔐 Administration</a>
+
+    <div class="social-row">
+      <a href="#" class="social-btn" style="color:#f43f5e;"><i class="fa-brands fa-instagram"></i></a>
+      <a href="#" class="social-btn" style="color:#3b82f6;"><i class="fa-brands fa-facebook-f"></i></a>
+      <a href="#" class="social-btn" style="color:#ef4444;"><i class="fa-brands fa-youtube"></i></a>
+      <a href="https://wa.me{{ settings.whatsapp_number|replace('+','') }}" class="social-btn" style="color:#22c55e;"><i class="fa-brands fa-whatsapp"></i></a>
+    </div>
+
+    <div class="footer-links">
+      <h4>Liens Rapides</h4>
+      <ul>
+        <li><a href="/">Accueil</a></li>
+        <li><a href="#plateformes">Services</a></li>
+        <li><a href="/register">S'inscrire</a></li>
+        <li><a href="/admin">Espace Administration</a></li>
+      </ul>
+
+      <h4>Nos Services</h4>
+      <ul>
+        <li>Panel SMM TikTok</li>
+        <li>Panel SMM Facebook</li>
+        <li>Panel SMM YouTube</li>
+        <li>Panel SMM Instagram</li>
+        <li>Panel SMM Telegram</li>
+      </ul>
+    </div>
+
+    <div style="margin-top:34px; padding-top:20px; border-top:1px solid #1e293b; color:#64748b; font-size:0.85rem;">
+      Copyright 2026 © {{ settings.site_name }}. Tous droits réservés.
+    </div>
+  </div>
+</footer>
+
+<a href="https://wa.me{{ settings.whatsapp_number|replace('+','') }}" class="wa-float" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
+
+<script>
+function togglePass() {
+  const p = document.getElementById('loginPass');
+  p.type = p.type === 'password' ? 'text' : 'password';
+}
+</script>
+</body>
+</html>
+"""
+
+REGISTER_TEMPLATE = BASE_HEAD + """
+<nav class="pub-nav">
+  <a href="/" class="brand-logo">
+    <div class="brand-icon"><i class="fa-solid fa-rocket"></i></div>
+    <div>
+      <span>{{ settings.site_name }}</span>
+      <span class="brand-sub">{{ settings.site_tagline }}</span>
+    </div>
+  </a>
+  <a href="/" class="btn-pill btn-dark" style="padding:9px 18px; font-size:0.85rem;">Connexion</a>
+</nav>
+
+<div class="container" style="padding-top:30px; padding-bottom:50px;">
+  <h1 style="text-align:center; font-size:1.85rem; font-weight:800; margin-bottom:24px;">S'inscrire maintenant</h1>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for cat, msg in messages %}
+        <div class="alert {{ 'error' if cat == 'error' else '' }}">{{ msg }}</div>
+      {% endfor %}
     {% endif %}
+  {% endwith %}
+
+  <div class="card">
+    <form method="POST" action="/register">
+      <label style="font-weight:700; font-size:0.9rem; display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+        <span style="width:28px; height:28px; border-radius:8px; background:#fef3c7; color:#d97706; display:inline-flex; align-items:center; justify-content:center;"><i class="fa-solid fa-user"></i></span>
+        Nom d'utilisateur
+      </label>
+      <input type="text" name="username" class="input-field" style="padding-left:16px; margin-bottom:16px;" placeholder="Ex: Nanayo243" required>
+
+      <label style="font-weight:700; font-size:0.9rem; display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+        <span style="width:28px; height:28px; border-radius:8px; background:#fef3c7; color:#d97706; display:inline-flex; align-items:center; justify-content:center;"><i class="fa-solid fa-envelope"></i></span>
+        E-mail
+      </label>
+      <input type="email" name="email" class="input-field" style="padding-left:16px; margin-bottom:16px;" placeholder="votre@email.com" required>
+
+      <label style="font-weight:700; font-size:0.9rem; display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+        <span style="width:28px; height:28px; border-radius:8px; background:#fef3c7; color:#d97706; display:inline-flex; align-items:center; justify-content:center;"><i class="fa-solid fa-lock"></i></span>
+        Mot de passe
+      </label>
+      <input type="password" name="password" class="input-field" style="padding-left:16px; margin-bottom:16px;" placeholder="••••••••" required>
+
+      <label style="font-weight:700; font-size:0.9rem; display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+        <span style="width:28px; height:28px; border-radius:8px; background:#fef3c7; color:#d97706; display:inline-flex; align-items:center; justify-content:center;"><i class="fa-solid fa-lock"></i></span>
+        Confirmer le mot de passe
+      </label>
+      <input type="password" name="confirm_password" class="input-field" style="padding-left:16px; margin-bottom:18px;" placeholder="••••••••" required>
+
+      <label style="display:flex; align-items:center; gap:10px; font-size:0.88rem; margin-bottom:20px;">
+        <input type="checkbox" required style="width:18px; height:18px; accent-color:#22c55e;">
+        J'accepte les termes et conditions d'utilisation
+      </label>
+
+      <button type="submit" class="btn-pill" style="width:100%; border-radius:14px; padding:15px; background: linear-gradient(90deg, #f59e0b, #4ade80); color:#fff; font-size:1.05rem;">
+        S'inscrire
+      </button>
+    </form>
+  </div>
 </div>
+</body>
+</html>
+"""
 
-<div class="box">
-    {% if top_txt %}<div style="background:#111318;color:#facc15;padding:8px 12px;border-radius:10px;font-size:12px;margin-bottom:12px;text-align:center">📢 {{ top_txt }}</div>{% endif %}
-    {% if msg %}<div class="alert">{{ msg }}</div>{% endif %}
-    {{ body|safe }}
-</div>
-<a href="https://wa.me{{ wa.replace('+','') }}?text=Bonjour%20Luka-Boost" class="wa" target="_blank">💬</a>
-<script>if(localStorage.getItem('dk')==='true')document.body.classList.add('dark');</script>
-{{ fcode|safe }}</body></html>"""
+DASHBOARD_TEMPLATE = """
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tableau de Bord — {{ settings.site_name }}</title>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="https://cloudflare.com">
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --input-bg: #f1f5f9;
+    }
+    body.dark-mode {
+      --bg: #0b0f17;
+      --card: #151c28;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #263042;
+      --input-bg: #1e293b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg); color: var(--text); transition: 0.2s; padding-bottom: 80px; }
+    a { text-decoration: none; color: inherit; }
 
-def render_client(body, msg="", bal=0):
-    return render_template_string(CLIENT_HTML, pname=cfg('panel_name'), logo=LOGO_SVG, body=body, wa=cfg('whatsapp'), msg=msg, bal=bal, taux=int(cfg('taux_fc') or 2850), tsys=cfg('ticket_sys'), top_txt=cfg('top_text'), hcode=cfg('header_code'), fcode=cfg('footer_code'))
+    /* Top App Bar (Dark like screenshot) */
+    .dash-header { background: #111622; color: #ffffff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+    .hamburger { font-size: 1.5rem; background: none; border: none; color: #ffffff; cursor: pointer; }
+    .header-brand { background: #ffffff; color: #0f172a; padding: 5px 12px; border-radius: 10px; font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .theme-pill { background: #1e293b; border-radius: 999px; padding: 4px; display: flex; align-items: center; gap: 6px; cursor: pointer; border: 1px solid #334155; }
+    .theme-pill span { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; }
+    .avatar-circle { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #22c55e); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid #f59e0b; }
 
-@app.route("/")
-def index():
-    if cfg('maintenance') == 'Active' and not session.get('adm'):
-        return "<div style='text-align:center;padding:50px;font-family:sans-serif'><h1>🚧 Site en maintenance</h1><p>Luka-Boost revient dans quelques minutes.</p></div>"
-    conn = db()
-    msg, taux = request.args.get("msg",""), int(cfg('taux_fc') or 2850)
-    if "user" not in session:
-        conn.close()
-        reg_btn = '<a href="/register" class="btn bg-y">Créer un Compte Gratuit</a>' if cfg('signup_page')=='Enabled' else ''
-        body = f"""<div class="card" style="text-align:center"><div class="pill">🛡️ PANEL N°1 EN RDC & AFRIQUE</div>
-        <h1>Propulsez vos réseaux sociaux <span>en quelques minutes</span></h1>
-        <p style="color:var(--mut);font-size:14px;line-height:1.6">Abonnés, Likes et Vues réels sur TikTok, Facebook, Instagram, YouTube et Telegram. Livraison automatique 24h/24.</p>
-        {reg_btn}<a href="/services" class="btn bg-d">Voir Nos Services & Tarifs</a></div>
-        <div class="card"><h2 style="text-align:center;margin:0 0 14px;font-size:20px">Espace Client</h2>
-        <form method="POST" action="/login">
-        <label>Nom d'utilisateur</label><input name="u" placeholder="Votre identifiant" required>
-        <label>Mot de passe</label><input type="password" name="p" placeholder="••••••••" required>
-        <button class="btn bg-o">Se Connecter</button></form></div>"""
-        return render_client(body, msg, 0)
+    /* Side Drawer (Dark with NOUVEAU ribbon) */
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200; display: none; }
+    .drawer-overlay.open { display: block; }
+    .drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 285px; background: #111622; color: #fff; z-index: 201; padding: 18px; overflow-y: auto; transform: translateX(-100%); transition: 0.25s; }
+    .drawer.open { transform: translateX(0); }
+    .profile-card-drawer { position: relative; border: 1.5px solid #22c55e; border-radius: 18px; padding: 18px 14px; text-align: center; margin: 16px 0; overflow: hidden; background: #161d2d; }
+    .ribbon-new { position: absolute; top: 14px; right: -32px; background: #4ade80; color: #0f172a; font-weight: 800; font-size: 0.68rem; padding: 4px 36px; transform: rotate(45deg); }
+    .balance-pill-drawer { margin-top: 12px; padding: 8px; border-radius: 10px; background: linear-gradient(90deg, #f59e0b, #4ade80); font-weight: 800; color: #fff; }
+    .drawer-menu { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .drawer-menu a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; font-weight: 600; font-size: 0.94rem; color: #e2e8f0; }
+    .drawer-menu a.active { background: linear-gradient(90deg, #f59e0b, #4ade80); color: #ffffff; font-weight: 800; }
 
-    u = conn.execute("SELECT username, balance FROM users WHERE username=?", (session["user"],)).fetchone()
-    cnt = conn.execute("SELECT COUNT(*) FROM orders WHERE username=?", (session["user"],)).fetchone()[0]
-    srvs = conn.execute("SELECT id, category, name, rate_usd, min_qty, max_qty, avg_time FROM services").fetchall()
-    conn.close()
-    opts = "".join([f'<option value="{s["id"]}" data-cat="{s["category"]}" data-r="{s["rate_usd"]}" data-min="{s["min_qty"]}" data-max="{s["max_qty"]}" data-t="{s["avg_time"]}">[{s["category"]}] {s["name"]} - ${s["rate_usd"]}</option>' for s in srvs])
-    body = f"""<div class="grid2">
-    <div class="stat"><small style="color:var(--mut)">Compte</small><div style="font-weight:800;font-size:15px">👤 {u['username']}</div></div>
-    <div class="stat"><small style="color:var(--mut)">Solde</small><div style="font-weight:800;font-size:15px;color:#10b981">$ {u['balance']:.2f}</div><small style="color:var(--mut)">≈ {int(u['balance']*taux)} FC</small></div>
-    <div class="stat"><small style="color:var(--mut)">Commandes</small><div style="font-weight:800;font-size:15px">📦 {cnt}</div></div>
-    <div class="stat"><small style="color:var(--mut)">Portefeuille</small><div><a href="/funds" style="color:#f59e0b;font-weight:800;text-decoration:none;font-size:14px">Recharger →</a></div></div>
-    </div>
-    <div class="sgrid">
-        <button type="button" class="sbtn on" onclick="flt('ALL',this)">🌐 Tout</button>
-        <button type="button" class="sbtn" onclick="flt('TikTok',this)">🎵 TikTok</button>
-        <button type="button" class="sbtn" onclick="flt('Instagram',this)">📸 Insta</button>
-        <button type="button" class="sbtn" onclick="flt('Facebook',this)">📘 Fb</button>
-        <button type="button" class="sbtn" onclick="flt('YouTube',this)">▶️ YouTube</button>
-        <button type="button" class="sbtn" onclick="flt('Telegram',this)">✈️ Tg</button>
-        <button type="button" class="sbtn" onclick="flt('Twitter',this)">🐦 X/Tw</button>
-        <button type="button" class="sbtn" onclick="flt('Spotify',this)">🎧 Spotify</button>
-    </div>
-    <div class="tabs"><a href="/" class="tab act">🛒 Nouvelle commande</a><a href="/funds" class="tab">💳 Ajouter des fonds</a></div>
-    <div class="card"><form method="POST" action="/order">
-    <label>Service</label><select name="sid" id="s" onchange="c()">{opts}</select>
-    <label>Temps moyen</label><input id="tm" readonly value="15 min">
-    <label>Lien du profil ou de la vidéo</label><input type="url" name="link" placeholder="https://..." required>
-    <label>Quantité</label><input type="number" name="qty" id="q" value="1000" oninput="c()" required>
-    <div id="mm" style="font-size:11px;color:var(--mut);margin:-10px 0 12px">Min: 10 - Max: 1000000</div>
-    <label>Frais à payer</label><input id="f" readonly style="font-weight:800;font-size:16px;color:#10b981">
-    <button class="btn bg-o">Soumettre la commande</button></form></div>
-    <script>
-    const allOpts = Array.from(document.getElementById('s').options);
-    function flt(cat, btn){{
-        document.querySelectorAll('.sbtn').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
-        let sel = document.getElementById('s'); sel.innerHTML='';
-        allOpts.forEach(o=>{{ if(cat==='ALL'||o.dataset.cat.toLowerCase().includes(cat.toLowerCase())) sel.add(o); }});
-        c();
-    }}
-    function c(){{
-        let s=document.getElementById('s'); if(!s.options.length)return;
-        let o=s.options[s.selectedIndex],r=parseFloat(o.dataset.r),q=parseInt(document.getElementById('q').value)||0,usd=(r/1000)*q;
-        document.getElementById('tm').value=o.dataset.t;
-        document.getElementById('mm').innerText="Min: "+o.dataset.min+" - Max: "+o.dataset.max;
-        document.getElementById('f').value="$ "+usd.toFixed(2)+"  ("+Math.round(usd*{taux})+" FC)";
-    }} c();
-    </script>"""
-    return render_client(body, msg, u['balance'])
+    /* Container */
+    .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
 
-@app.route("/register", methods=["GET","POST"])
-def register():
-    if request.method == "POST":
-        conn = db()
-        try:
-            akey = "lk_" + request.form["u"].lower() + "_2026"
-            conn.execute("INSERT INTO users (username,email,password,balance,api_key,created_at) VALUES (?,?,?,0,?,?)",
-                         (request.form["u"],request.form["e"],request.form["p"],akey,str(datetime.date.today())))
-            conn.commit()
-            session["user"] = request.form["u"]
-            conn.close()
-            return redirect("/")
-        except:
-            conn.close()
-            return redirect("/register?msg=Ce+nom+est+déjà+utilisé")
-    body = """<div class="card"><h2 style="text-align:center;margin-top:0">Créer un Compte</h2><form method="POST">
-    <label>Nom d'utilisateur</label><input name="u" required><label>Email</label><input type="email" name="e" required>
-    <label>Mot de passe</label><input type="password" name="p" required><button class="btn bg-y">S'inscrire</button></form></div>"""
-    return render_client(body, request.args.get("msg",""), 0)
+    /* 4 Stat Grid */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+    .stat-box { background: var(--card); border-radius: 16px; padding: 14px; border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+    .stat-ico { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+    .stat-val { font-weight: 800; font-size: 1.05rem; }
+    .stat-lbl { font-size: 0.78rem; color: var(--muted); }
 
-@app.route("/login", methods=["POST"])
-def login():
-    conn = db()
-    u = conn.execute("SELECT username FROM users WHERE username=? AND password=?", (request.form["u"],request.form["p"])).fetchone()
-    conn.close()
-    if u:
-        session["user"] = u['username']
-        return redirect("/")
-    return redirect("/?msg=Identifiants+incorrects")
+    /* 12 Social Filter Buttons Grid */
+    .social-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+    .soc-filter { background: #141923; border: 2px solid transparent; border-radius: 12px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; cursor: pointer; transition: 0.15s; }
+    .soc-filter.active { border-color: #4ade80; transform: scale(1.03); }
 
-@app.route("/logout")
-def logout():
-    session.pop("user", None)
-    return redirect("/")
+    /* Main Panel Box */
+    .panel-box { background: var(--card); border-radius: 20px; padding: 18px; border: 1.5px solid #fde68a; }
+    .tab-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+    .tab-btn { padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.9rem; text-align: center; border: 1.5px solid #f59e0b; color: #f59e0b; background: transparent; cursor: pointer; }
+    .tab-btn.active { background: #f59e0b; color: #ffffff; }
 
-@app.route("/funds", methods=["GET","POST"])
-def funds():
-    if "user" not in session: return redirect("/")
-    conn = db()
-    msg = ""
-    if request.method == "POST":
-        code = request.form.get("code","").strip().upper()
-        cp = conn.execute("SELECT * FROM coupons WHERE code=?", (code,)).fetchone()
-        if cp and session["user"] not in cp["used_by"]:
-            conn.execute("UPDATE users SET balance=balance+? WHERE username=?", (cp["amount"], session["user"]))
-            conn.execute("UPDATE coupons SET used_by=used_by||? WHERE id=?", (session["user"]+",", cp["id"]))
-            conn.commit()
-            msg = f"Coupon validé ! +${cp['amount']:.2f} ajoutés à votre solde."
-        else:
-            msg = "Code coupon invalide ou déjà utilisé."
-    bal = conn.execute("SELECT balance FROM users WHERE username=?", (session["user"],)).fetchone()['balance']
-    conn.close()
-    wa, u = cfg('whatsapp').replace("+",""), session["user"]
-    body = f"""<div class="tabs"><a href="/" class="tab">🛒 Nouvelle commande</a><a href="/funds" class="tab act">💳 Ajouter des fonds</a></div>
-    <div class="card" style="background:#111318;color:#fff">
-    <div style="font-size:12px;font-weight:800;margin-bottom:12px">PAIEMENT MOBILE MONEY RDC 🇨🇩</div>
-    <div class="grid2">
-    <a href="https://wa.me{wa}?text=Depot+MPesa+LukaBoost+{u}" class="pay" target="_blank"><span class="tag">RDC</span><div class="plogo" style="background:#e60000">M-Pesa</div><b>M-Pesa</b><br><small>{cfg('mpesa')}</small></a>
-    <a href="https://wa.me{wa}?text=Depot+Orange+LukaBoost+{u}" class="pay" target="_blank"><span class="tag">RDC</span><div class="plogo" style="background:#ff7900">Orange</div><b>Orange Money</b><br><small>{cfg('orange')}</small></a>
-    <a href="https://wa.me{wa}?text=Depot+Airtel+LukaBoost+{u}" class="pay" target="_blank"><span class="tag">RDC</span><div class="plogo" style="background:#ed1c24">Airtel</div><b>Airtel Money</b><br><small>{cfg('airtel')}</small></a>
-    <a href="https://wa.me{wa}?text=Depot+Illicocash+LukaBoost+{u}" class="pay" target="_blank"><span class="tag">RAWBANK</span><div class="plogo" style="background:#2563eb">Illico</div><b>Illicocash</b><br><small>Rawbank RDC</small></a>
-    </div></div>
-    <div class="card"><h3 style="margin-top:0">🎟️ Utiliser un Code Promo / Coupon</h3>
-    <form method="POST"><input name="code" placeholder="Entrez votre code promo" required><button class="btn bg-g">Activer le coupon</button></form></div>"""
-    return render_client(body, msg, bal)
+    .form-label { font-weight: 700; font-size: 0.92rem; margin: 14px 0 6px; display: block; }
+    .ctrl { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 0.95rem; outline: none; }
+    .btn-submit-grad { width: 100%; margin-top: 20px; padding: 15px; border: none; border-radius: 14px; background: linear-gradient(90deg, #f59e0b, #4ade80); color: #ffffff; font-weight: 800; font-size: 1.05rem; cursor: pointer; }
 
-@app.route("/order", methods=["POST"])
-def order():
-    if "user" not in session: return redirect("/")
-    conn = db()
-    u = conn.execute("SELECT balance FROM users WHERE username=?", (session["user"],)).fetchone()
-    s = conn.execute("SELECT * FROM services WHERE id=?", (request.form["sid"],)).fetchone()
-    qty = int(request.form["qty"])
-    cost = (s['rate_usd']/1000.0)*qty
-    if u['balance'] < cost:
-        conn.close()
-        return redirect("/funds")
-    oid, st = "LOCAL", "Pending"
-    try:
-        r = requests.post(cfg('api_url'), data={"key":cfg('api_key'),"action":"add","service":s['api_service_id'],"link":request.form["link"],"quantity":qty}, timeout=12).json()
-        if "order" in r: oid, st = str(r["order"]), "In progress"
-        else: st = "Failed"
-    except: st = "Failed"
-    conn.execute("UPDATE users SET balance=balance-? WHERE username=?", (cost, session["user"]))
-    conn.execute("INSERT INTO orders (username,service_name,link,quantity,charge_usd,api_order_id,status,created_at) VALUES (?,?,?,?,?,?,?,?)",
-                 (session["user"],s['name'],request.form["link"],qty,cost,oid,st,str(datetime.date.today())))
-    conn.commit()
-    conn.close()
-    return redirect("/orders")
+    /* Add Funds RDC Grid */
+    .sub-tabs { display: flex; gap: 8px; background: #141923; padding: 6px; border-radius: 14px; margin-bottom: 18px; }
+    .sub-tab { flex: 1; padding: 10px; border-radius: 10px; border: none; font-weight: 700; font-size: 0.88rem; cursor: pointer; color: #94a3b8; background: transparent; }
+    .sub-tab.active { background: #ffffff; color: #0f172a; }
+    .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .pay-card { background: #ffffff; color: #0f172a; border-radius: 16px; padding: 14px 10px; text-align: center; border: 2px solid transparent; cursor: pointer; position: relative; }
+    .pay-card.selected { border-color: #22c55e; background: #f0fdf4; }
+    .opt-tag { font-size: 0.65rem; font-weight: 800; color: #2563eb; text-transform: uppercase; display: block; margin-bottom: 8px; }
 
-@app.route("/orders")
-def orders():
-    if "user" not in session: return redirect("/")
-    conn = db()
-    bal = conn.execute("SELECT balance FROM users WHERE username=?", (session["user"],)).fetchone()['balance']
-    rows = conn.execute("SELECT * FROM orders WHERE username=? ORDER BY id DESC", (session["user"],)).fetchall()
-    conn.close()
-    tr = "".join([f"<tr><td>#{r['id']}</td><td>{r['service_name']}</td><td>{r['quantity']}</td><td>${r['charge_usd']:.2f}</td><td><span class='pill' style='margin:0'>{r['status']}</span></td></tr>" for r in rows])
-    return render_client(f"<div class='card'><h3 style='margin-top:0'>📦 Historique des commandes</h3><table><tr><th>ID</th><th>Service</th><th>Qté</th><th>Prix</th><th>Statut</th></tr>{tr if tr else '<tr><td colspan=5>Aucune commande</td></tr>'}</table></div>", "", bal)
+    /* Orders Table */
+    .order-card { background: var(--input-bg); border-radius: 14px; padding: 14px; margin-bottom: 10px; border: 1px solid var(--border); }
+    .badge-status { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: #dcfce7; color: #166534; }
 
-@app.route("/services")
-def services():
-    conn = db()
-    taux = int(cfg('taux_fc') or 2850)
-    rows = conn.execute("SELECT * FROM services").fetchall()
-    u = conn.execute("SELECT balance FROM users WHERE username=?", (session.get("user",""),)).fetchone()
-    conn.close()
-    tr = "".join([f"<tr><td>{r['api_service_id']}</td><td><b>{r['category']}</b> - {r['name']}</td><td><b>${r['rate_usd']}</b><br><small>{int(r['rate_usd']*taux)} FC</small></td></tr>" for r in rows])
-    return render_client(f"<div class='card'><h3 style='margin-top:0'>📋 Catalogue & Tarifs / 1K</h3><table><tr><th>ID</th><th>Service</th><th>Prix</th></tr>{tr}</table></div>", "", u['balance'] if u else 0)
-
-@app.route("/tickets", methods=["GET","POST"])
-def tickets():
-    if "user" not in session: return redirect("/")
-    conn = db()
-    if request.method == "POST":
-        conn.execute("INSERT INTO tickets (username,subject,message) VALUES (?,?,?)", (session["user"],request.form["sub"],request.form["msg"]))
-        conn.commit()
-    bal = conn.execute("SELECT balance FROM users WHERE username=?", (session["user"],)).fetchone()['balance']
-    tks = conn.execute("SELECT * FROM tickets WHERE username=? ORDER BY id DESC", (session["user"],)).fetchall()
-    conn.close()
-    lst = "".join([f"<div style='border-bottom:1px solid var(--brd);padding:10px 0'><b>#{t['id']} {t['subject']}</b> ({t['status']})<p style='margin:4px 0;font-size:13px'>{t['message']}</p>{'<div style=\"background:#dcfce7;color:#065f46;padding:8px;border-radius:8px;font-size:12px\"><b>Réponse Admin :</b> '+t['reply']+'</div>' if t['reply'] else ''}</div>" for t in tks])
-    body = f"""<div class="card"><h3 style="margin-top:0">🎫 Ouvrir un Ticket Support</h3><form method="POST">
-    <input name="sub" placeholder="Sujet (ex: Commande #12, Dépôt M-Pesa)" required><textarea name="msg" placeholder="Décrivez votre demande..." required></textarea>
-    <button class="btn bg-y">Envoyer le ticket</button></form></div><div class="card"><h3 style="margin-top:0">Mes Tickets</h3>{lst if lst else '<p>Aucun ticket.</p>'}</div>"""
-    return render_client(body, "", bal)
-
-@app.route("/api-docs")
-def api_docs():
-    if "user" not in session: return redirect("/")
-    conn = db()
-    u = conn.execute("SELECT * FROM users WHERE username=?", (session["user"],)).fetchone()
-    conn.close()
-    body = f"""<div class="card"><h3 style="margin-top:0">🔌 API Revendeur Luka-Boost</h3>
-    <label>URL API</label><input value="{request.host_url}api/v2" readonly>
-    <label>Votre Clé API</label><input value="{u['api_key']}" readonly>
-    <p style="font-size:12px;color:var(--mut)">Compatible avec tous les scripts SMM Panels (action: services, add, balance).</p></div>"""
-    return render_client(body, "", u['balance'])
-
-@app.route("/api/v2", methods=["POST","GET"])
-def api_v2():
-    key = request.values.get("key","")
-    act = request.values.get("action","")
-    conn = db()
-    u = conn.execute("SELECT * FROM users WHERE api_key=?", (key,)).fetchone()
-    if not u:
-        conn.close()
-        return jsonify({"error": "Invalid API key"})
-    if act == "balance":
-        conn.close()
-        return jsonify({"balance": str(u['balance']), "currency": "USD"})
-    elif act == "services":
-        srvs = conn.execute("SELECT * FROM services").fetchall()
-        conn.close()
-        return jsonify([{"service": s['id'], "name": s['name'], "category": s['category'], "rate": str(s['rate_usd']), "min": str(s['min_qty']), "max": str(s['max_qty'])} for s in srvs])
-    conn.close()
-    return jsonify({"error": "Action unsupported"})
-
-# --- PAGE ADMINISTRATEUR ULTRA-COMPLETE ---
-ADMIN_LOGIN_HTML = """<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin Login - Luka-Boost</title>
-<style>
-*{box-sizing:border-box;font-family:sans-serif}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#6366f1 0%,#a855f7 35%,#ec4899 70%,#f59e0b 100%);padding:20px}
-.glass{width:100%;max-width:380px;background:rgba(255,255,255,0.18);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.35);border-radius:24px;padding:32px 24px;color:#fff;box-shadow:0 15px 35px rgba(0,0,0,0.2)}
-.avatar{width:76px;height:76px;border-radius:50%;border:2px solid rgba(255,255,255,0.7);margin:0 auto 24px;display:flex;align-items:center;justify-content:center;font-size:38px;background:rgba(255,255,255,0.15)}
-input{width:100%;padding:14px 18px;border-radius:30px;border:1px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.15);color:#fff;font-size:15px;margin-bottom:14px;outline:none}
-input::placeholder{color:rgba(255,255,255,0.85)}
-.btn{width:100%;padding:14px;border-radius:30px;border:none;background:#fff;color:#111;font-size:17px;font-weight:700;cursor:pointer;margin-top:8px}
-</style></head><body>
-<div class="glass"><div class="avatar">👤</div>
-{% if err %}<p style="text-align:center;background:rgba(0,0,0,0.4);padding:8px;border-radius:10px;font-size:13px">{{ err }}</p>{% endif %}
-<form method="POST">
-<input name="u" placeholder="Nom d'utilisateur (admin)" required>
-<input type="password" name="pw" placeholder="Mot de passe" required>
-<input name="code" placeholder="Enter Code from Authenticator App (If Setup)">
-<label style="display:flex;align-items:center;gap:8px;font-size:14px;margin:6px 0 18px"><input type="checkbox" checked style="width:18px;height:18px;margin:0"> Remember me</label>
-<button class="btn">Login</button>
-</form></div></body></html>"""
-
-@app.route("/admin", methods=["GET","POST"])
-def admin():
-    if request.method == "POST" and "pw" in request.form:
-        if request.form.get("pw") == ADMIN_PASS:
-            session["adm"] = True
-        else:
-            return render_template_string(ADMIN_LOGIN_HTML, err="Mot de passe incorrect")
-    if not session.get("adm"):
-        return render_template_string(ADMIN_LOGIN_HTML, err="")
-
-    conn = db()
-    msg = ""
-    if request.method == "POST":
-        a = request.form.get("act")
-        if a == "settings":
-            for k in ['panel_name','maintenance','taux_fc','api_url','api_key','profit_margin','whatsapp','mpesa','airtel','orange','signup_page','ticket_sys','top_text','header_code','footer_code']:
-                if k in request.form:
-                    conn.execute("UPDATE settings SET value=? WHERE key=?", (request.form[k], k))
-            msg = "Paramètres mis à jour avec succès !"
-        elif a == "fund":
-            conn.execute("UPDATE users SET balance=balance+? WHERE username=?", (float(request.form["amt"]), request.form["u"]))
-            msg = "Solde client crédité !"
-        elif a == "srv":
-            conn.execute("INSERT INTO services (api_service_id,category,name,rate_usd,min_qty,max_qty,avg_time) VALUES (?,?,?,?,10,1000000,'15 min')",
-                         (int(request.form["aid"]), request.form["cat"], request.form["n"], float(request.form["r"])))
-            msg = "Nouveau service ajouté !"
-        elif a == "del_srv":
-            conn.execute("DELETE FROM services WHERE id=?", (int(request.form["sid"]),))
-            msg = "Service supprimé !"
-        elif a == "sync_api":
-            try:
-                margin = 1 + (float(cfg('profit_margin') or 35) / 100.0)
-                data = requests.post(cfg('api_url'), data={"key": cfg('api_key'), "action": "services"}, timeout=15).json()
-                if isinstance(data, list):
-                    count = 0
-                    for item in data[:40]:
-                        rate = round(float(item.get("rate", 1)) * margin, 2)
-                        conn.execute("INSERT INTO services (api_service_id,category,name,rate_usd,min_qty,max_qty,avg_time) VALUES (?,?,?,?,?,?,?)",
-                                     (int(item["service"]), item.get("category","Importé"), item["name"], rate, int(item.get("min",10)), int(item.get("max",100000)), "15 min"))
-                        count += 1
-                    msg = f"{count} services importés automatiquement avec +{cfg('profit_margin')}% de marge !"
-                else:
-                    msg = "Erreur API : vérifiez votre URL et votre Clé API."
-            except Exception as e:
-                msg = "Impossible de joindre l'API fournisseur."
-        elif a == "coupon":
-            conn.execute("INSERT OR IGNORE INTO coupons (code,amount) VALUES (?,?)", (request.form["code"].upper(), float(request.form["amt"])))
-            msg = "Coupon créé !"
-        elif a == "reply_tk":
-            conn.execute("UPDATE tickets SET reply=?, status='Répondu' WHERE id=?", (request.form["rep"], int(request.form["tid"])))
-            msg = "Réponse envoyée au client !"
-        conn.commit()
-
-    tot_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    tot_orders = conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
-    fail_orders = conn.execute("SELECT COUNT(*) FROM orders WHERE status='Failed'").fetchone()[0]
-    tot_pay = conn.execute("SELECT IFNULL(SUM(charge_usd),0) FROM orders").fetchone()[0]
-    users = conn.execute("SELECT * FROM users").fetchall()
-    srvs = conn.execute("SELECT * FROM services").fetchall()
-    ords = conn.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 20").fetchall()
-    tks = conn.execute("SELECT * FROM tickets ORDER BY id DESC").fetchall()
-    c = {k: cfg(k) for k in ['panel_name','maintenance','taux_fc','api_url','api_key','profit_margin','whatsapp','mpesa','airtel','orange','signup_page','ticket_sys','top_text','header_code','footer_code']}
-    conn.close()
-
-    u_rows = "".join([f"<tr><td>{u['username']}</td><td>{u['email']}</td><td><b>${u['balance']:.2f}</b></td></tr>" for u in users])
-    s_rows = "".join([f"<tr><td>{s['api_service_id']}</td><td>[{s['category']}] {s['name']}</td><td><b>${s['rate_usd']}</b></td><td><form method='POST' style='margin:0'><input type='hidden' name='act' value='del_srv'><input type='hidden' name='sid' value='{s['id']}'><button style='background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:4px'>X</button></form></td></tr>" for s in srvs])
-    o_rows = "".join([f"<tr><td>#{o['id']}</td><td>{o['username']}</td><td>{o['service_name']} ({o['quantity']})</td><td>${o['charge_usd']:.2f}</td><td>{o['status']}</td></tr>" for o in ords])
-    t_rows = "".join([f"<div style='border-bottom:1px solid #eee;padding:8px 0'><b>#{t['id']} {t['username']} - {t['subject']}</b>: {t['message']}<form method='POST' style='margin-top:6px;display:flex;gap:6px'><input type='hidden' name='act' value='reply_tk'><input type='hidden' name='tid' value='{t['id']}'><input name='rep' placeholder='Votre réponse...' value='{t['reply']}' style='margin:0'><button class='btn-blue' style='width:auto;padding:8px 14px'>Répondre</button></form></div>" for t in tks])
-
-    ADMIN_DASH = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Admin Dashboard - Luka-Boost</title>
-    <style>
-    *{{box-sizing:border-box;font-family:sans-serif}}body{{margin:0;background:#f3f4f6;color:#111;padding-bottom:60px}}
-    .navtop{{background:#fff;padding:12px 16px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:50}}
-    .menu{{display:none;background:#fff;border-bottom:1px solid #ddd;padding:10px 16px}}.menu.show{{display:block}}
-    .mitem{{display:block;padding:10px 12px;color:#2563eb;text-decoration:none;font-weight:600;border-radius:6px;font-size:14px}}
-    .mitem.act{{background:#2563eb;color:#fff}}
-    .wrap{{max-width:620px;margin:16px auto;padding:0 14px}}
-    .stat-card{{background:#fff;border-radius:10px;padding:18px;margin-bottom:12px;border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center}}
-    .stat-num{{font-size:26px;font-weight:800;color:#111}}
-    .block{{border-radius:10px;padding:18px;margin-bottom:16px;color:#fff}}
-    .b-yel{{background:#f59e0b;color:#111}}.b-pur{{background:#7c3aed}}.b-blu{{background:#0284c7}}.b-org{{background:#ea580c}}.b-pnk{{background:#f472b6;color:#111}}.b-grn{{background:#16a34a}}.b-wht{{background:#fff;color:#111;border:1px solid #e5e7eb}}
-    label{{display:block;font-weight:700;font-size:13px;margin:8px 0 4px}}
-    input,select,textarea{{width:100%;padding:11px;border-radius:6px;border:1px solid rgba(0,0,0,0.15);background:#fff;color:#111;font-size:14px;margin-bottom:8px}}
-    .btn-blue{{background:#2563eb;color:#fff;border:none;padding:13px 20px;border-radius:6px;font-size:15px;font-weight:700;cursor:pointer;width:100%}}
-    table{{width:100%;border-collapse:collapse;font-size:12px;background:#fff;color:#111}}th,td{{padding:8px;border-bottom:1px solid #eee;text-align:left}}
-    </style></head><body>
-    <div class="navtop">
-        <div style="display:flex;align-items:center;gap:8px;font-weight:900">{LOGO_SVG} Luka-Boost Admin</div>
-        <button onclick="document.getElementById('m').classList.toggle('show')" style="border:1px solid #ccc;background:#fff;padding:6px 10px;border-radius:6px;font-size:18px">☰</button>
-    </div>
-    <div class="menu" id="m">
-        <a href="#dash" class="mitem act" onclick="document.getElementById('m').classList.remove('show')">📊 Admin Dashboard</a>
-        <a href="#users" class="mitem" onclick="document.getElementById('m').classList.remove('show')">👥 Users ({tot_users})</a>
-        <a href="#services" class="mitem" onclick="document.getElementById('m').classList.remove('show')">☰ Services & Import API</a>
-        <a href="#orders" class="mitem" onclick="document.getElementById('m').classList.remove('show')">🛍️ Orders ({tot_orders})</a>
-        <a href="#coupons" class="mitem" onclick="document.getElementById('m').classList.remove('show')">🎟️ Coupons & Tickets</a>
-        <a href="#settings" class="mitem" onclick="document.getElementById('m').classList.remove('show')">⚙️ Settings & Fournisseur</a>
-        <a href="/" class="mitem" style="color:#16a34a">🌐 Voir le site client</a>
-    </div>
-
-    <div class="wrap" id="dash">
-        {f'<div style="background:#dcfce7;color:#166534;padding:12px;border-radius:8px;margin-bottom:14px;font-weight:bold">{msg}</div>' if msg else ''}
-        <div class="stat-card"><div><div style="color:#6b7280;font-size:13px">Total Users</div><div class="stat-num">{tot_users}</div></div><span style="font-size:28px">👥</span></div>
-        <div class="stat-card"><div><div style="color:#6b7280;font-size:13px">Total Orders</div><div class="stat-num">{tot_orders}</div></div><span style="font-size:28px">🛒</span></div>
-        <div class="stat-card"><div><div style="color:#6b7280;font-size:13px">Failed Orders</div><div class="stat-num" style="color:#ef4444">{fail_orders}</div></div><span style="font-size:28px">⚠️</span></div>
-        <div class="stat-card"><div><div style="color:#6b7280;font-size:13px">Payments ($)</div><div class="stat-num" style="color:#16a34a">${tot_pay:.2f}</div></div><span style="font-size:28px">💳</span></div>
-
-        <div class="block b-wht" id="services">
-            <h3 style="margin-top:0">⚡ Importation Automatique & Ajout de Service</h3>
-            <form method="POST" style="margin-bottom:16px"><input type="hidden" name="act" value="sync_api">
-                <button class="btn-blue" style="background:#7c3aed">🔄 Importer les services du fournisseur (+{c['profit_margin']}% marge)</button>
-            </form>
-            <form method="POST"><input type="hidden" name="act" value="srv">
-            <label>ID Service Fournisseur</label><input type="number" name="aid" required>
-            <label>Catégorie (TikTok, Instagram, Facebook, YouTube...)</label><input name="cat" required>
-            <label>Nom du service affiché</label><input name="n" required>
-            <label>Votre Prix de vente pour 1000 ($)</label><input type="number" step="0.01" name="r" required>
-            <button class="btn-blue">Ajouter manuellement</button></form>
-            <h4 style="margin:16px 0 8px">Catalogue actif ({len(srvs)} services)</h4>
-            <table><tr><th>ID</th><th>Service</th><th>Prix</th><th>Suppr</th></tr>{s_rows}</table>
-        </div>
-
-        <div class="block b-wht" id="users">
-            <h3 style="margin-top:0">💰 Créditer un client</h3>
-            <form method="POST"><input type="hidden" name="act" value="fund">
-            <label>Nom d'utilisateur</label><input name="u" required>
-            <label>Montant reçu en USD ($)</label><input type="number" step="0.01" name="amt" required>
-            <button class="btn-blue" style="background:#16a34a">Créditer le solde</button></form>
-            <h4 style="margin:16px 0 8px">Clients inscrits</h4>
-            <table><tr><th>Username</th><th>Email</th><th>Solde</th></tr>{u_rows}</table>
-        </div>
-
-        <div class="block b-wht" id="coupons">
-            <h3 style="margin-top:0">🎟️ Créer un Code Promo & Répondre aux Tickets</h3>
-            <form method="POST" style="margin-bottom:16px"><input type="hidden" name="act" value="coupon">
-            <input name="code" placeholder="Code promo (ex: LUKA2026)" required>
-            <input type="number" step="0.01" name="amt" placeholder="Bonus en USD ($)" required>
-            <button class="btn-blue" style="background:#ea580c">Créer le coupon</button></form>
-            <h4>Tickets Support ({len(tks)})</h4>{t_rows if t_rows else '<p style="font-size:13px;color:#666">Aucun ticket.</p>'}
-        </div>
-
-        <form method="POST" id="settings"><input type="hidden" name="act" value="settings">
-            <div class="block b-yel">
-                <label>Panel name</label><input name="panel_name" value="{c['panel_name']}">
-                <label>Maintenance mode</label><select name="maintenance"><option {'selected' if c['maintenance']=='Inactive' else ''}>Inactive</option><option {'selected' if c['maintenance']=='Active' else ''}>Active</option></select>
-            </div>
-            <div class="block b-pur">
-                <h4 style="margin:0 0 8px">🔗 API Fournisseur & Marge Bénéficiaire</h4>
-                <label>URL API Fournisseur</label><input name="api_url" value="{c['api_url']}">
-                <label>Clé API Fournisseur</label><input name="api_key" value="{c['api_key']}">
-                <label>Marge bénéficiaire automatique (%)</label><input type="number" name="profit_margin" value="{c['profit_margin']}">
-                <label>Taux 1 USD en FC</label><input type="number" name="taux_fc" value="{c['taux_fc']}">
-            </div>
-            <div class="block b-blu">
-                <h4 style="margin:0 0 8px">🇨🇩 Paiements RDC & WhatsApp</h4>
-                <label>WhatsApp Support</label><input name="whatsapp" value="{c['whatsapp']}">
-                <label>Numéro M-Pesa</label><input name="mpesa" value="{c['mpesa']}">
-                <label>Numéro Airtel Money</label><input name="airtel" value="{c['airtel']}">
-                <label>Numéro Orange Money</label><input name="orange" value="{c['orange']}">
-            </div>
-            <div class="block b-org">
-                <label>Ticket system</label><select name="ticket_sys"><option {'selected' if c['ticket_sys']=='Enabled' else ''}>Enabled</option><option {'selected' if c['ticket_sys']=='Disabled' else ''}>Disabled</option></select>
-            </div>
-            <div class="block b-pnk">
-                <label>Signup page</label><select name="signup_page"><option {'selected' if c['signup_page']=='Enabled' else ''}>Enabled</option><option {'selected' if c['signup_page']=='Disabled' else ''}>Disabled</option></select>
-                <label>Top Slid Text</label><input name="top_text" value="{c['top_text']}">
-            </div>
-            <div class="block b-grn">
-                <label>Header codes</label><textarea name="header_code" rows="2">{c['header_code']}</textarea>
-                <label>Footer codes</label><textarea name="footer_code" rows="2">{c['footer_code']}</textarea>
-            </div>
-            <button class="btn-blue">Update Settings</button>
-        </form>
-
-        <div class="block b-wht" id="orders" style="margin-top:16px">
-            <h3 style="margin-top:0">🛍️ Dernières Commandes</h3>
-            <table><tr><th>ID</th><th>Client</th><th>Service</th><th>Frais</th><th>Statut</th></tr>{o_rows}</table>
-        </div>
-    </div></body></html>"""
-    return ADMIN_DASH
+    .wa-float { position: fixed; bottom: 20px; right: 18px; z-index: 99; width: 54px; height: 54px; border-radius: 50%; background: #22c55e; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; box-shadow: 0 8px 20px rgba
