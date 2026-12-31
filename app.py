@@ -170,7 +170,7 @@ input:focus, select:focus { border-color: var(--primary); }
   display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px;
   border: 1.5px solid var(--border); background: var(--bg); margin-bottom: 8px;
 }
-.pay-badge { width: 42px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 10px; color: #fff; flex-shrink: 0; }
+.pay-badge { width: 46px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 10px; color: #fff; flex-shrink: 0; }
 .ref-banner { background: linear-gradient(135deg, #6d28d9, #2563eb); color: #fff; border-radius: 18px; padding: 18px; margin-bottom: 14px; }
 .alert { padding: 12px; border-radius: 11px; margin-bottom: 12px; font-size: 13px; font-weight: 800; background: rgba(37,99,235,0.12); color: var(--primary); border: 1px solid rgba(37,99,235,0.25); }
 .hero { text-align: center; padding: 22px 6px; }
@@ -676,4 +676,15 @@ button{background:#2563eb;color:#fff;border:none;padding:12px;border-radius:10px
     <label>Taux 1 USD en Francs Congolais (FC)</label><input name="fc_rate" value="{{ cfg['fc_rate'] }}">
     <label>Taux 1 USD en FCFA (Afrique Ouest/Centrale)</label><input name="xof_rate" value="{{ cfg['xof_rate'] }}">
     <label>Marge bénéficiaire (%)</label><input name="margin" value="{{ cfg['margin'] }}">
-    <label>URL API Fourn
+    <label>URL API Fournisseur SMM</label><input name="api_url" value="{{ cfg['api_url'] }}" placeholder="https://fournisseur.com">
+    <label>Clé API Fournisseur SMM</label><input name="api_key" value="{{ cfg['api_key'] }}">
+    <label>Numéro M-Pesa RDC</label><input name="mpesa" value="{{ cfg['mpesa'] }}">
+    <label>Numéro Airtel Money RDC</label><input name="airtel" value="{{ cfg['airtel'] }}">
+    <label>Numéro Orange Money RDC</label><input name="orange" value="{{ cfg['orange'] }}">
+    <label>Numéro Illicocash RDC</label><input name="illico" value="{{ cfg['illico'] }}">
+    <label>Numéro Wave / MTN / Orange Afrique</label><input name="wave_mtn" value="{{ cfg['wave_mtn'] }}">
+    <label>WhatsApp Support (sans +)</label><input name="whatsapp_support" value="{{ cfg['whatsapp_support'] }}">
+    <button>Enregistrer les réglages</button>
+  </form>
+  <form method="POST" action="/admin/import_api" style="margin-top:10px;">
+    <button style="background:#7c3aed;">📥 Importer Services depuis l'API
