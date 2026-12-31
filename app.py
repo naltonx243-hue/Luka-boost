@@ -187,7 +187,6 @@ th, td { padding: 10px 6px; border-bottom: 1px solid var(--border); text-align: 
 </style>
 </head>
 <body>
-
 <div class="topbar">
   <a href="/" class="brand">
     <div class="logo-box">
@@ -378,7 +377,6 @@ th, td { padding: 10px 6px; border-bottom: 1px solid var(--border); text-align: 
       <p style="text-align:center;color:var(--muted);padding:30px 0;">Aucune commande trouvée.</p>
       {% endif %}
     </div>
-
   {% elif user and tab == 'fonds' %}
     <div class="page-title">
       <div class="title-icon" style="background:var(--green);">
@@ -409,7 +407,7 @@ th, td { padding: 10px 6px; border-bottom: 1px solid var(--border); text-align: 
         <label>Opérateur Mobile Money</label>
         <select name="method" id="method-sel"></select>
 
-        <label>Montant envoyé (équivalent en USD \$)</label>
+        <label>Montant envoyé (équivalent en USD $)</label>
         <input type="number" step="0.1" min="1" name="amount_usd" id="dep-usd" oninput="calcDepLocal()" required placeholder="Ex: 5">
         <div id="dep-local-hint" style="font-size:12px;color:var(--green);font-weight:800;margin-top:5px;">Équivalent : 0 FC</div>
 
@@ -687,4 +685,197 @@ button{background:#2563eb;color:#fff;border:none;padding:12px;border-radius:10px
     <button>Enregistrer les réglages</button>
   </form>
   <form method="POST" action="/admin/import_api" style="margin-top:10px;">
-    <button style="background:#7c3aed;">📥 Importer Services depuis l'API
+    <button style="background:#7c3aed;">📥 Importer Services depuis l'API</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3 style="margin-bottom:10px;">➕ Ajouter un Service Manuellement</h3>
+  <form method="POST" action="/admin/add_service">
+    <select name="network">
+      <option>TikTok</option><option>Facebook</option><option>Instagram</option>
+      <option>Telegram</option><option>YouTube</option><option>X</option>
+      <option>WhatsApp</option><option>Autre</option>
+    </select>
+    <input name="api_id" placeholder="ID Service API (ex: 105)" required>
+    <input name="name" placeholder="Nom du service" required>
+    <input name="rate_usd" type="number" step="0.01" placeholder="Prix client pour 1000 ($)" required>
+    <button>Ajouter le Service</button>
+  </form>
+</div>
+</body></html>"""
+
+@app.route("/")
+def index():
+    u = cur_user()
+    cfg = get_cfg()
+    rate = float(cfg.get("fc_rate", 2850))
+    c = db()
+    srvs = [dict(r) for r in c.execute("SELECT * FROM services").fetchall()]
+    orders = c.execute("SELECT * FROM orders WHERE user_id=? ORDER BY id DESC", (u["id"],)).fetchall() if u else []
+    c.close()
+    tab = request.args.get("tab", "new")
+    return render_template_string(HTML, user=u, page="landing", tab=tab, cfg=cfg, rate=rate,
+                                  services_json=json.dumps(srvs), orders=orders, msg=request.args.get("msg"))
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    cfg = get_cfg()
+    if request.method == "POST":
+        c = db()
+        u = c.execute("SELECT * FROM users WHERE email=?", (request.form["email"].strip(),)).fetchone()
+        c.close()
+        if u and check_password_hash(u["password"], request.form["password"]):
+            session["uid"] = u["id"]
+            return redirect("/admin" if u["is_admin"] else "/")
+        return render_template_string(HTML, user=None, page="login", cfg=cfg, rate=2850, services_json="[]", msg="Identifiants incorrects")
+    return render_template_string(HTML, user=None, page="login", cfg=cfg, rate=2850, services_json="[]")
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    cfg = get_cfg()
+    if request.method == "POST":
+        ref = request.args.get("ref")
+        c = db()
+        try:
+            c.execute("INSERT INTO users (name, email, whatsapp, password, referred_by) VALUES (?,?,?,?,?)",
+                      (request.form["name"], request.form["email"].strip(), request.form["whatsapp"],
+                       generate_password_hash(request.form["password"]), ref))
+            c.commit()
+            u = c.execute("SELECT id FROM users WHERE email=?", (request.form["email"].strip(),)).fetchone()
+            session["uid"] = u["id"]
+            c.close()
+            return redirect("/")
+        except:
+            c.close()
+            return render_template_string(HTML, user=None, page="register", cfg=cfg, rate=2850, services_json="[]", msg="Cet email est déjà utilisé.")
+    return render_template_string(HTML, user=None, page="register", cfg=cfg, rate=2850, services_json="[]")
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/")
+
+@app.route("/order", methods=["POST"])
+def order():
+    u = cur_user()
+    if not u: return redirect("/login")
+    c = db()
+    srv = c.execute("SELECT * FROM services WHERE id=?", (request.form["service_id"],)).fetchone()
+    qty = int(request.form["qty"])
+    cost = round((qty / 1000.0) * srv["rate_usd"], 4)
+    if u["balance"] < cost:
+        c.close()
+        return redirect("/?tab=fonds&msg=Solde+insuffisant+veuillez+recharger")
+    cfg = get_cfg()
+    api_oid = "LOCAL"
+    if cfg["api_url"] and cfg["api_key"]:
+        try:
+            r = requests.post(cfg["api_url"], data={"key": cfg["api_key"], "action": "add", "service": srv["api_id"], "link": request.form["link"], "quantity": qty}, timeout=10).json()
+            api_oid = str(r.get("order", "ERR"))
+        except:
+            pass
+    c.execute("UPDATE users SET balance=balance-? WHERE id=?", (cost, u["id"]))
+    c.execute("INSERT INTO orders (user_id, service_name, network, link, qty, charge_usd, api_order_id) VALUES (?,?,?,?,?,?,?)",
+              (u["id"], srv["name"], srv["network"], request.form["link"], qty, cost, api_oid))
+    c.commit()
+    c.close()
+    return redirect("/?tab=orders&msg=Commande+lancée+avec+succès")
+
+@app.route("/deposit", methods=["POST"])
+def deposit():
+    u = cur_user()
+    if not u: return redirect("/login")
+    c = db()
+    c.execute("INSERT INTO deposits (user_id, country, method, amount_usd, reference) VALUES (?,?,?,?,?)",
+              (u["id"], request.form["country"], request.form["method"], float(request.form["amount_usd"]), request.form["reference"]))
+    c.commit()
+    c.close()
+    return redirect("/?tab=fonds&msg=Demande+envoyée+validation+sous+5+minutes")
+
+@app.route("/transfer_ref", methods=["POST"])
+def transfer_ref():
+    u = cur_user()
+    if u and u["ref_earnings"] > 0:
+        c = db()
+        c.execute("UPDATE users SET balance=balance+ref_earnings, ref_earnings=0 WHERE id=?", (u["id"],))
+        c.commit()
+        c.close()
+    return redirect("/?tab=gagner&msg=Gains+transférés+vers+votre+solde")
+
+@app.route("/admin")
+def admin():
+    u = cur_user()
+    if not u or not u["is_admin"]: return redirect("/login")
+    c = db()
+    stats = {"users": c.execute("SELECT COUNT(*) FROM users").fetchone()[0], "orders": c.execute("SELECT COUNT(*) FROM orders").fetchone()[0]}
+    deps = c.execute("SELECT d.*, u.email FROM deposits d JOIN users u ON d.user_id=u.id WHERE d.status='En attente'").fetchall()
+    c.close()
+    return render_template_string(ADMIN_HTML, stats=stats, deposits=deps, cfg=get_cfg(), msg=request.args.get("msg"))
+
+@app.route("/admin/approve/<int:did>", methods=["POST"])
+def approve(did):
+    u = cur_user()
+    if not u or not u["is_admin"]: return redirect("/login")
+    c = db()
+    d = c.execute("SELECT * FROM deposits WHERE id=?", (did,)).fetchone()
+    if d and d["status"] == "En attente":
+        c.execute("UPDATE deposits SET status='Validé' WHERE id=?", (did,))
+        c.execute("UPDATE users SET balance=balance+? WHERE id=?", (d["amount_usd"], d["user_id"]))
+        client = c.execute("SELECT referred_by FROM users WHERE id=?", (d["user_id"],)).fetchone()
+        if client and client["referred_by"]:
+            bonus = round(d["amount_usd"] * 0.05, 4)
+            c.execute("UPDATE users SET ref_earnings=ref_earnings+? WHERE id=?", (bonus, client["referred_by"]))
+        c.commit()
+    c.close()
+    return redirect("/admin?msg=Dépôt+validé+et+solde+crédité")
+
+@app.route("/admin/settings", methods=["POST"])
+def save_settings():
+    u = cur_user()
+    if not u or not u["is_admin"]: return redirect("/login")
+    c = db()
+    for k, v in request.form.items():
+        c.execute("REPLACE INTO settings (k, v) VALUES (?, ?)", (k, v))
+    c.commit()
+    c.close()
+    return redirect("/admin?msg=Réglages+enregistrés")
+
+@app.route("/admin/add_service", methods=["POST"])
+def add_service():
+    u = cur_user()
+    if not u or not u["is_admin"]: return redirect("/login")
+    c = db()
+    c.execute("INSERT INTO services (api_id, network, name, rate_usd) VALUES (?,?,?,?)",
+              (request.form["api_id"], request.form["network"], request.form["name"], float(request.form["rate_usd"])))
+    c.commit()
+    c.close()
+    return redirect("/admin?msg=Service+ajouté")
+
+@app.route("/admin/import_api", methods=["POST"])
+def import_api():
+    u = cur_user()
+    if not u or not u["is_admin"]: return redirect("/login")
+    cfg = get_cfg()
+    if not cfg["api_url"] or not cfg["api_key"]:
+        return redirect("/admin?msg=Configurez+URL+et+Clé+API+d'abord")
+    try:
+        res = requests.post(cfg["api_url"], data={"key": cfg["api_key"], "action": "services"}, timeout=15).json()
+        margin = 1 + (float(cfg.get("margin", 30)) / 100.0)
+        c = db()
+        for s in res[:60]:
+            nm = s.get("name", "")
+            net = "Autre"
+            for k in ["TikTok", "Facebook", "Instagram", "Telegram", "YouTube", "WhatsApp"]:
+                if k.lower() in nm.lower(): net = k; break
+            if "twitter" in nm.lower() or " x " in nm.lower(): net = "X"
+            price = round(float(s.get("rate", 1)) * margin, 2)
+            c.execute("INSERT INTO services (api_id, network, name, rate_usd) VALUES (?,?,?,?)", (str(s["service"]), net, nm, price))
+        c.commit()
+        c.close()
+        return redirect("/admin?msg=Services+importés+avec+succès")
+    except:
+        return redirect("/admin?msg=Erreur+de+connexion+API")
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
